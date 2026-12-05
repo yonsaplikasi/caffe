@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#17251f">
+  <title>Kafe Management</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <section id="loginView" class="login-wrap">
+      <div class="login-card">
+        <div class="brand-mark">K</div>
+        <p class="eyebrow">KAFE MANAGEMENT SYSTEM</p>
+        <h1>Selamat Datang</h1>
+        <p class="muted">Masuk menggunakan akun yang telah diberikan.</p>
+        <form id="loginForm">
+          <label>Username</label>
+          <input id="username" autocomplete="username" required placeholder="Masukkan username">
+          <label>Password</label>
+          <input id="password" type="password" autocomplete="current-password" required placeholder="Masukkan password">
+          <button class="btn primary full" type="submit">Masuk Aplikasi</button>
+          <p id="loginError" class="error"></p>
+        </form>
+        <small>Owner • Order • Kasir • Dapur</small>
+      </div>
+    </section>
+    <section id="mainView" class="layout hidden">
+      <aside class="sidebar">
+        <div class="side-brand"><span class="brand-mark small">K</span><b>Kafe Manager</b></div>
+        <div class="user-box"><div id="avatar" class="avatar">U</div><div><b id="userName">Pengguna</b><small id="userRole">ROLE</small></div></div>
+        <nav id="navigation"></nav>
+        <button id="logoutBtn" class="logout">↪ Keluar</button>
+      </aside>
+      <main class="main-content">
+        <header class="topbar"><button id="menuToggle" class="menu-toggle">☰</button><div><p class="eyebrow" id="sectionLabel">WORKSPACE</p><h2 id="pageTitle">Dashboard</h2></div><span id="today" class="today"></span></header>
+        <div id="content" class="content"></div>
+      </main>
+    </section>
+  </div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
