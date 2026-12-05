@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 let session = null;
 const menusByRole = {
-  OWNER: ["Dashboard","Data Customer","Data Supplier","Data Karyawan","Hak Akses Pengguna","Data Menu","Kategori Menu","Pembelian","Stok Barang","Stok Opname","Mutasi Stok","Resep / Komposisi","Meja","Kamar Hotel","Tarif Kamar","Reservasi","Biaya Operasional","Hutang & Piutang","Kas & Bank","Laporan Penjualan","Laporan Pembelian","Laporan Laba Rugi","Analisa Keuangan","Laporan Stok","Pengaturan"],
+  OWNER: ["Dashboard","Data Customer","Data Supplier","Data Karyawan","Hak Akses Pengguna","Data Menu","Kategori Menu","Pembelian","Stok Barang","Stok Opname","Mutasi Stok","Resep / Komposisi","Meja","Kamar Hotel","Tarif Kamar","Reservasi","Biaya Operasional","Hutang & Piutang","Kas & Bank","Laporan Penjualan","Laporan Pembelian","Laporan Laba Rugi","Analisa Keuangan","Laporan Stok","Pengaturan","Pengaturan Pengguna","Data Menu"],
   ORDER: ["Dashboard Order","Menu Makanan","Menu Minuman","Menu Paket","Daftar Meja","Buat Pesanan","Tambah Pesanan","Catatan Pesanan","Pesanan Berjalan","Riwayat Pesanan","Pesanan Take Away","Pesanan Delivery","Panggil Kasir"],
   KASIR: ["Dashboard Kasir","Pesanan Masuk","Pembayaran","Pembayaran Tunai","Pembayaran Non Tunai","Split Bill","Gabung Tagihan","Diskon & Promo","Pajak & Service","Cetak Struk","Kirim Struk Digital","Riwayat Transaksi","Refund / Pembatalan","Buka Kas","Tutup Kas","Laporan Shift"],
   DAPUR: ["Dashboard Dapur","Daftar Pesanan","Pesanan Baru","Proses Pesanan","Pesanan Selesai","Riwayat Pesanan","Detail Pesanan","Prioritas Pesanan","Pembagian Stasiun","Bahan Habis","Panggilan Pelayan"]
