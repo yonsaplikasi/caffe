@@ -1,0 +1,188 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pengaturan Pengguna - Kafe</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="user-management.css">
+</head>
+<body>
+
+  <main class="user-page">
+    <header class="user-header">
+      <div>
+        <h1>Pengaturan Pengguna</h1>
+        <p>Kelola akun dan hak akses karyawan.</p>
+      </div>
+      <a href="index.html" class="user-back">Kembali ke Aplikasi</a>
+    </header>
+
+    <div id="userMessage" class="user-message hidden"></div>
+
+    <section class="user-summary">
+      <div class="user-summary-card">
+        <span>Total Pengguna</span>
+        <strong id="totalUsers">0</strong>
+      </div>
+      <div class="user-summary-card">
+        <span>Akun Aktif</span>
+        <strong id="activeUsers">0</strong>
+      </div>
+      <div class="user-summary-card">
+        <span>Akun Nonaktif</span>
+        <strong id="inactiveUsers">0</strong>
+      </div>
+    </section>
+
+    <section class="user-panel">
+      <div class="user-panel-header">
+        <div>
+          <h2>Daftar Pengguna</h2>
+          <p>Daftar akun yang terdaftar dalam sistem.</p>
+        </div>
+        <button type="button" id="addUserBtn" class="user-primary-btn">
+          + Tambah Pengguna
+        </button>
+      </div>
+
+      <div class="user-toolbar">
+        <input
+          type="search"
+          id="userSearch"
+          placeholder="Cari username atau nama..."
+        >
+        <button type="button" id="refreshUsersBtn" class="user-secondary-btn">
+          Muat Ulang
+        </button>
+      </div>
+
+      <div class="user-table-wrap">
+        <table class="user-table">
+          <thead>
+            <tr>
+              <th>Nama Lengkap</th>
+              <th>Username</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Dibuat</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="userTableBody">
+            <tr>
+              <td colspan="6" class="user-empty">Memuat data pengguna...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="user-panel">
+      <div class="user-panel-header">
+        <div>
+          <h2>Ganti Password Saya</h2>
+          <p>Ubah password akun yang sedang digunakan.</p>
+        </div>
+      </div>
+
+      <form id="myPasswordForm" class="user-form">
+        <div class="user-form-grid">
+          <label>
+            Password Lama
+            <input type="password" id="oldPassword" required>
+          </label>
+
+          <label>
+            Password Baru
+            <input
+              type="password"
+              id="myNewPassword"
+              minlength="8"
+              required
+            >
+          </label>
+
+          <label>
+            Ulangi Password Baru
+            <input
+              type="password"
+              id="confirmMyPassword"
+              minlength="8"
+              required
+            >
+          </label>
+        </div>
+
+        <button type="submit" class="user-primary-btn">
+          Ganti Password
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <!-- MODAL TAMBAH / EDIT PENGGUNA -->
+  <div id="userModal" class="user-modal hidden">
+    <div class="user-modal-content">
+      <div class="user-modal-header">
+        <h2 id="userModalTitle">Tambah Pengguna</h2>
+        <button type="button" id="closeUserModal" class="user-close-btn">
+          &times;
+        </button>
+      </div>
+
+      <form id="userForm" class="user-form">
+        <input type="hidden" id="formUserId">
+
+        <label>
+          Nama Lengkap
+          <input type="text" id="formFullName" required>
+        </label>
+
+        <label>
+          Username
+          <input type="text" id="formUsername" required minlength="3">
+        </label>
+
+        <label>
+          Role
+          <select id="formRole" required>
+            <option value="">Pilih Role</option>
+            <option value="OWNER">OWNER</option>
+            <option value="ORDER">ORDER</option>
+            <option value="KASIR">KASIR</option>
+            <option value="DAPUR">DAPUR</option>
+          </select>
+        </label>
+
+        <label id="newUserPasswordField">
+          Password Awal
+          <input
+            type="password"
+            id="formPassword"
+            minlength="8"
+          >
+        </label>
+
+        <div class="user-modal-actions">
+          <button
+            type="button"
+            id="cancelUserBtn"
+            class="user-secondary-btn"
+          >
+            Batal
+          </button>
+
+          <button type="submit" id="saveUserBtn" class="user-primary-btn">
+            Simpan Pengguna
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="user-management.js"></script>
+</body>
+</html>
