@@ -617,48 +617,88 @@ else if (name === "Daftar Meja") {
 // DASHBOARD DATA
 // ========================================
 
+
 async function loadDashboard() {
-
   try {
-
-    const [orders, menus] = await Promise.all([
-      api("getOrders"),
-      api("getMenus")
-    ]);
-
-    const orderList = Array.isArray(orders)
-      ? orders
-      : (orders?.orders || []);
+    const menus = await api("getMenus");
 
     const menuList = Array.isArray(menus)
       ? menus
       : (menus?.menus || []);
 
-    const activeCount = $("activeCount");
     const menuCount = $("menuCount");
-
-    if (activeCount) {
-
-      activeCount.textContent = orderList.filter(order =>
-        !["PAID", "CANCELLED"].includes(
-          String(order.status).toUpperCase()
-        )
-      ).length;
-
-    }
 
     if (menuCount) {
       menuCount.textContent = menuList.length;
     }
 
+    // Dashboard khusus OWNER
+    if (session?.user?.role === "OWNER") {
+      const dashboard = await api("getDashboardOwner");
+
+      const summary = dashboard.summary || {};
+
+      const activeCount = $("activeCount");
+      const salesToday = $("salesToday");
+      const ordersToday = $("ordersToday");
+      const completedCount = $("completedCount");
+      const cancelledCount = $("cancelledCount");
+
+      if (activeCount) {
+        activeCount.textContent =
+          summary.active_orders || 0;
+      }
+
+      if (salesToday) {
+        salesToday.textContent =
+          formatRupiah(summary.sales_today || 0);
+      }
+
+      if (ordersToday) {
+        ordersToday.textContent =
+          summary.orders_today || 0;
+      }
+
+      if (completedCount) {
+        completedCount.textContent =
+          summary.completed_orders || 0;
+      }
+
+      if (cancelledCount) {
+        cancelledCount.textContent =
+          summary.cancelled_orders || 0;
+      }
+
+      return;
+    }
+
+    // Dashboard sementara untuk role selain OWNER
+    const orders = await api("getOrders");
+
+    const orderList = Array.isArray(orders)
+      ? orders
+      : (orders?.orders || []);
+
+    const activeCount = $("activeCount");
+
+    if (activeCount) {
+      activeCount.textContent = orderList.filter(order =>
+        ["NEW", "PROCESSING", "READY"].includes(
+          String(order.status).toUpperCase()
+        )
+      ).length;
+    }
+
   } catch (err) {
+    console.error("Gagal memuat Dashboard:", err);
 
-    console.warn("Gagal memuat Dashboard:", err);
+    const salesToday = $("salesToday");
 
+    if (salesToday) {
+      salesToday.textContent = "Gagal memuat";
+    }
   }
-
 }
-
 
 // ========================================
 // ESCAPE HTML
