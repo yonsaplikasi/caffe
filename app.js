@@ -724,7 +724,9 @@ document.querySelector(".sidebar").id = "sidebar";
 // ========================================
 // USER MANAGEMENT
 // ========================================
-
+function formatRupiah(value) {
+  return "Rp " + Number(value || 0).toLocaleString("id-ID");
+}
 
 // ----------------------------------------
 // MENAMPILKAN HALAMAN PENGGUNA
@@ -862,9 +864,7 @@ async function renderUserManagement() {
   await loadUsers();
 
 }
-function formatRupiah(value) {
-  return "Rp " + Number(value || 0).toLocaleString("id-ID");
-}
+
 
 // ----------------------------------------
 // MENGAMBIL DATA PENGGUNA
