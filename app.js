@@ -394,6 +394,7 @@ function renderNavigation() {
 // MENAMPILKAN HALAMAN
 // ========================================
 
+
 function renderPage(name) {
 
   if (!canViewModule(name)) {
@@ -471,7 +472,6 @@ function renderPage(name) {
       </div>
 
       <div class="panel">
-
         <h3>Akses Cepat</h3>
 
         <div class="quick-grid">
@@ -482,14 +482,12 @@ function renderPage(name) {
               data-page="${escapeHtml(menu)}">
 
               <b>${escapeHtml(menu)}</b>
-
               <small>Buka modul</small>
 
             </button>
           `).join("")}
 
         </div>
-
       </div>
 
     `;
@@ -506,17 +504,7 @@ function renderPage(name) {
 
   }
 
-    // ======================================
-  // DATA CUSTOMER
-  // ======================================
 
-  else if (name === "Data Customer") {
-
-    renderCustomerManagement();
-
-  }  
-
-  
   // ======================================
   // DATA CUSTOMER
   // ======================================
@@ -524,6 +512,17 @@ function renderPage(name) {
   else if (name === "Data Customer") {
 
     renderCustomerManagement();
+
+  }
+
+
+  // ======================================
+  // DATA SUPPLIER
+  // ======================================
+
+  else if (name === "Data Supplier") {
+
+    renderSupplierManagement();
 
   }
 
@@ -538,73 +537,68 @@ function renderPage(name) {
 
   }
 
-else if (name === "Hak Akses Pengguna") {
 
-  renderRoleAccessManagement();
+  // ======================================
+  // HAK AKSES PENGGUNA
+  // ======================================
 
-}
-else if (name === "Menu Paket") {
-  renderPackageCatalog();
-}
+  else if (name === "Hak Akses Pengguna") {
 
- else if (name === "Pengaturan Paket") {
-  renderPackageManagement();
-} 
-else if (name === "Katalog") {
+    renderRoleAccessManagement();
 
-  renderMenuCatalog();
-
-}
-
-else if (name === "Menu Makanan") {
-
-  renderMenuByType("Makanan");
-
-}
-
-else if (name === "Menu Minuman") {
-
-  renderMenuByType("Minuman");
-
-}
-
-else if (name === "Menu Paket") {
-
-  renderMenuByType("Paket");
-
-}
- 
-else if (name === "Daftar Meja") {
-
-  renderTableList();
-
-}
-
-else if (name === "Katalog") {
-
-  renderMenuCatalog();
-
-}
-
-else if (name === "Menu Makanan") {
-
-  renderMenuByType("Makanan");
-
-}
-
-else if (name === "Menu Minuman") {
-
-  renderMenuByType("Minuman");
-
-}
+  }
 
 
+  // ======================================
+  // PAKET
+  // ======================================
 
-else if (name === "Daftar Meja") {
+  else if (name === "Menu Paket") {
 
-  renderTableList();
+    renderPackageCatalog();
 
-}
+  }
+
+  else if (name === "Pengaturan Paket") {
+
+    renderPackageManagement();
+
+  }
+
+
+  // ======================================
+  // KATALOG MENU
+  // ======================================
+
+  else if (name === "Katalog") {
+
+    renderMenuCatalog();
+
+  }
+
+  else if (name === "Menu Makanan") {
+
+    renderMenuByType("Makanan");
+
+  }
+
+  else if (name === "Menu Minuman") {
+
+    renderMenuByType("Minuman");
+
+  }
+
+
+  // ======================================
+  // MEJA
+  // ======================================
+
+  else if (name === "Daftar Meja") {
+
+    renderTableList();
+
+  }
+
 
   // ======================================
   // MODUL LAINNYA
@@ -636,6 +630,7 @@ else if (name === "Daftar Meja") {
   }
 
 }
+
 
 
 // ========================================
