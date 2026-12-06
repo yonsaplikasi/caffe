@@ -724,9 +724,9 @@ document.querySelector(".sidebar").id = "sidebar";
 // ========================================
 // USER MANAGEMENT
 // ========================================
-function formatRupiah(value) {
+window.formatRupiah = function(value) {
   return "Rp " + Number(value || 0).toLocaleString("id-ID");
-}
+};
 
 // ----------------------------------------
 // MENAMPILKAN HALAMAN PENGGUNA
