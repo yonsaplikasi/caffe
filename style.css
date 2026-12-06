@@ -313,3 +313,50 @@ nav{overflow:auto;flex:1}nav button{width:100%;border:0;background:transparent;c
     width: 100%;
   }
 }
+
+
+
+/* ========================================
+   DATA CUSTOMER
+======================================== */
+
+.customer-toolbar {
+  display: flex;
+  gap: 10px;
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+
+.customer-toolbar input {
+  flex: 2;
+  min-width: 220px;
+}
+
+.customer-toolbar select {
+  flex: 1;
+  min-width: 180px;
+}
+
+#customerEditor {
+  margin-bottom: 16px;
+}
+
+#customerForm textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+@media (max-width: 600px) {
+
+  .customer-toolbar {
+    flex-direction: column;
+  }
+
+  .customer-toolbar input,
+  .customer-toolbar select {
+    width: 100%;
+    min-width: 0;
+  }
+
+}
