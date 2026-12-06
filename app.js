@@ -541,7 +541,7 @@ else if (name === "Menu Paket") {
   renderMenuByType("Paket");
 
 }
-
+ 
 else if (name === "Daftar Meja") {
 
   renderTableList();
@@ -566,11 +566,7 @@ else if (name === "Menu Minuman") {
 
 }
 
-else if (name === "Menu Paket") {
 
-  renderMenuByType("Paket");
-
-}
 
 else if (name === "Daftar Meja") {
 
