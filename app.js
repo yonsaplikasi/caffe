@@ -516,6 +516,18 @@ function renderPage(name) {
 
   }  
 
+  
+  // ======================================
+  // DATA CUSTOMER
+  // ======================================
+
+  else if (name === "Data Customer") {
+
+    renderCustomerManagement();
+
+  }
+
+
   // ======================================
   // PENGATURAN PENGGUNA
   // ======================================
@@ -525,6 +537,7 @@ function renderPage(name) {
     renderUserManagement();
 
   }
+
 else if (name === "Hak Akses Pengguna") {
 
   renderRoleAccessManagement();
