@@ -15,3 +15,183 @@ nav{overflow:auto;flex:1}nav button{width:100%;border:0;background:transparent;c
 .content{padding:28px;max-width:1400px;margin:auto}.welcome{margin-bottom:22px}.welcome h3{font-size:22px;margin:0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px}.stat,.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:19px}.stat small{display:block}.stat strong{display:block;font-size:25px;margin-top:8px}.panel{margin-top:18px}.panel h3{margin:0 0 14px}.quick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.quick{padding:15px;border:1px solid var(--line);border-radius:11px;background:#fff;text-align:left;cursor:pointer}.quick b{display:block;margin-bottom:4px}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:600px}th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line)}th{font-size:11px;color:var(--muted);text-transform:uppercase}
 @media(max-width:800px){.sidebar{transform:translateX(-100%);transition:.2s}.sidebar.open{transform:translateX(0)}.main-content{margin-left:0}.menu-toggle{display:block;border:0;background:#eef3ef;border-radius:8px;padding:9px}.topbar{padding:0 16px;height:76px}.today{display:none}.content{padding:17px}.stats{grid-template-columns:repeat(2,1fr)}.quick-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:420px){.login-card{padding:25px}.stats{gap:9px}.stat{padding:14px}.stat strong{font-size:21px}.quick-grid{grid-template-columns:1fr 1fr}}
+
+
+/* ========================================
+   USER MANAGEMENT
+======================================== */
+
+.user-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.user-stats .stat {
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.user-stats .stat strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 25px;
+}
+
+.user-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 14px;
+}
+
+.user-toolbar h3 {
+  margin: 0;
+}
+
+.user-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 650px;
+}
+
+.user-table th,
+.user-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+  font-size: 13px;
+}
+
+.user-table th {
+  background: #f8fafc;
+  font-weight: 700;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.user-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.user-status.active {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.user-status.inactive {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.btn.small {
+  padding: 6px 9px;
+  font-size: 11px;
+}
+
+.btn.danger {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.btn.success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.user-editor {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.user-editor h3 {
+  margin-top: 0;
+}
+
+.user-editor label,
+.user-password-panel label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.user-editor input,
+.user-editor select,
+.user-password-panel input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.user-form-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.user-message {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.user-message.success {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.user-message.error {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.user-password-panel form {
+  max-width: 450px;
+}
+
+.user-password-panel button {
+  margin-top: 16px;
+}
+
+@media (max-width: 600px) {
+  .user-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .user-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .user-form-actions {
+    flex-direction: column;
+  }
+
+  .user-form-actions button {
+    width: 100%;
+  }
+}
