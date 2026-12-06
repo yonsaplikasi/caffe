@@ -1,5 +1,5 @@
 // Ganti dengan URL Web App Apps Script yang berakhiran /exec
 window.KAFE_CONFIG = {
-  API_URL: "https://script.google.com/macros/s/AKfycbxsdp-Xr7HLXjWKS8W-VlUCcQjaG89z7VLdXlmR2R1E6STnvEseIDwMxfRuLVBUbKu-/exec",
+  API_URL: "https://script.google.com/macros/s/AKfycbxFqhPNTcmL_zjIImWA0jGSOb1rtz0DEQPgdEPd2lDzE-KiVHGPVbopF-60qC6WLf93/exec",
   APP_NAME: "Yons caffe"
 };
