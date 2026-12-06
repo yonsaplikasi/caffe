@@ -14,6 +14,9 @@ let myPermissions = [];
 let currentPage = "";
 let userList = [];
 let userEditor = null;
+let customerList = [];
+let customerEditor = null;
+let customerFilter = "ALL";
 
 let roleAccessRows = [];
 let selectedAccessRole = "ORDER";
@@ -503,6 +506,15 @@ function renderPage(name) {
 
   }
 
+    // ======================================
+  // DATA CUSTOMER
+  // ======================================
+
+  else if (name === "Data Customer") {
+
+    renderCustomerManagement();
+
+  }  
 
   // ======================================
   // PENGATURAN PENGGUNA
@@ -2811,4 +2823,592 @@ async function togglePackage(packageId, active) {
   } catch (error) {
     alert(error.message);
   }
+}
+
+
+// ========================================
+// DATA CUSTOMER MANAGEMENT
+// ========================================
+
+
+// ----------------------------------------
+// MENAMPILKAN HALAMAN DATA CUSTOMER
+// ----------------------------------------
+
+async function renderCustomerManagement() {
+
+  customerEditor = null;
+
+  customerFilter = "ALL";
+
+  $("content").innerHTML = `
+
+    <div class="panel">
+
+      <h3>Data Customer</h3>
+
+      <p class="muted">
+        Mengelola informasi pelanggan kafe.
+      </p>
+
+      <div id="customerMessage"></div>
+
+      <div class="user-stats">
+
+        <div class="stat">
+          <small>Total Customer</small>
+          <strong id="totalCustomers">0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Memiliki Nomor Telepon</small>
+          <strong id="customersWithPhone">0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Tanpa Nomor Telepon</small>
+          <strong id="customersWithoutPhone">0</strong>
+        </div>
+
+      </div>
+
+      <div class="user-toolbar">
+
+        <h3>Daftar Customer</h3>
+
+        <button
+          class="btn primary"
+          id="addCustomerBtn">
+          + Tambah Customer
+        </button>
+
+      </div>
+
+      <div id="customerEditor"></div>
+
+      <div class="customer-toolbar">
+
+        <input
+          type="search"
+          id="customerSearch"
+          placeholder="Cari nama, telepon, atau email..."
+        >
+
+        <select id="customerFilter">
+
+          <option value="ALL">
+            Semua Customer
+          </option>
+
+          <option value="WITH_PHONE">
+            Memiliki Nomor Telepon
+          </option>
+
+          <option value="WITHOUT_PHONE">
+            Tanpa Nomor Telepon
+          </option>
+
+        </select>
+
+      </div>
+
+      <div class="table-wrap">
+
+        <table class="user-table">
+
+          <thead>
+            <tr>
+              <th>Nama Customer</th>
+              <th>Telepon</th>
+              <th>Email</th>
+              <th>Alamat</th>
+              <th>Tanggal Daftar</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+
+          <tbody id="customerTableBody">
+
+            <tr>
+              <td colspan="6">
+                Memuat data customer...
+              </td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </div>
+
+  `;
+
+  $("addCustomerBtn").onclick = () => {
+    showCustomerEditor();
+  };
+
+  $("customerSearch").addEventListener("input", () => {
+    renderCustomerTable();
+  });
+
+  $("customerFilter").addEventListener("change", event => {
+    customerFilter = event.target.value;
+    renderCustomerTable();
+  });
+
+  $("customerTableBody").addEventListener(
+    "click",
+    handleCustomerAction
+  );
+
+  await loadCustomers();
+
+}
+
+
+// ----------------------------------------
+// MENGAMBIL DATA CUSTOMER
+// ----------------------------------------
+
+async function loadCustomers() {
+
+  const tbody = $("customerTableBody");
+
+  try {
+
+    const result = await api("getCustomers");
+
+    customerList = Array.isArray(result)
+      ? result
+      : (result?.customers || []);
+
+    renderCustomerTable();
+
+  } catch (err) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6">
+          ${escapeHtml(err.message)}
+        </td>
+      </tr>
+    `;
+
+  }
+
+}
+
+
+// ----------------------------------------
+// MENAMPILKAN TABEL CUSTOMER
+// ----------------------------------------
+
+function renderCustomerTable() {
+
+  const tbody = $("customerTableBody");
+
+  if (!tbody) return;
+
+  const search = $("customerSearch")
+    .value
+    .trim()
+    .toLowerCase();
+
+  const filtered = customerList.filter(customer => {
+
+    const searchable = [
+      customer.name,
+      customer.phone,
+      customer.email,
+      customer.address
+    ].join(" ").toLowerCase();
+
+    const matchSearch = searchable.includes(search);
+
+    const hasPhone = String(
+      customer.phone || ""
+    ).trim() !== "";
+
+    let matchFilter = true;
+
+    if (customerFilter === "WITH_PHONE") {
+      matchFilter = hasPhone;
+    }
+
+    if (customerFilter === "WITHOUT_PHONE") {
+      matchFilter = !hasPhone;
+    }
+
+    return matchSearch && matchFilter;
+
+  });
+
+  const withPhone = customerList.filter(customer =>
+    String(customer.phone || "").trim() !== ""
+  ).length;
+
+  $("totalCustomers").textContent = customerList.length;
+
+  $("customersWithPhone").textContent = withPhone;
+
+  $("customersWithoutPhone").textContent =
+    customerList.length - withPhone;
+
+
+  if (!filtered.length) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6">
+          Tidak ada data customer yang sesuai.
+        </td>
+      </tr>
+    `;
+
+    return;
+
+  }
+
+
+  tbody.innerHTML = filtered.map(customer => {
+
+    return `
+
+      <tr>
+
+        <td>
+          <b>${escapeHtml(customer.name)}</b>
+        </td>
+
+        <td>
+          ${escapeHtml(customer.phone || "-")}
+        </td>
+
+        <td>
+          ${escapeHtml(customer.email || "-")}
+        </td>
+
+        <td>
+          ${escapeHtml(customer.address || "-")}
+        </td>
+
+        <td>
+          ${formatCustomerDate(customer.created_at)}
+        </td>
+
+        <td>
+
+          <div class="user-actions">
+
+            <button
+              class="btn small"
+              data-action="edit"
+              data-id="${escapeHtml(customer.customer_id)}">
+              Edit
+            </button>
+
+            <button
+              class="btn small danger"
+              data-action="delete"
+              data-id="${escapeHtml(customer.customer_id)}">
+              Hapus
+            </button>
+
+          </div>
+
+        </td>
+
+      </tr>
+
+    `;
+
+  }).join("");
+
+}
+
+
+// ----------------------------------------
+// FORMAT TANGGAL CUSTOMER
+// ----------------------------------------
+
+function formatCustomerDate(value) {
+
+  if (!value) return "-";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return escapeHtml(value);
+  }
+
+  return date.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
+
+}
+
+
+// ----------------------------------------
+// FORM TAMBAH / EDIT CUSTOMER
+// ----------------------------------------
+
+function showCustomerEditor(customer = null) {
+
+  customerEditor = customer;
+
+  const editor = $("customerEditor");
+
+  editor.innerHTML = `
+
+    <div class="user-editor">
+
+      <h3>
+        ${customer ? "Edit Customer" : "Tambah Customer Baru"}
+      </h3>
+
+      <form id="customerForm">
+
+        <label>Nama Customer *</label>
+
+        <input
+          name="name"
+          required
+          value="${escapeHtml(customer?.name || "")}"
+          placeholder="Masukkan nama customer"
+        >
+
+        <label>Nomor Telepon</label>
+
+        <input
+          name="phone"
+          type="tel"
+          value="${escapeHtml(customer?.phone || "")}"
+          placeholder="Contoh: 081234567890"
+        >
+
+        <label>Email</label>
+
+        <input
+          name="email"
+          type="email"
+          value="${escapeHtml(customer?.email || "")}"
+          placeholder="Alamat email customer"
+        >
+
+        <label>Alamat</label>
+
+        <textarea
+          name="address"
+          rows="3"
+          placeholder="Alamat customer"
+        >${escapeHtml(customer?.address || "")}</textarea>
+
+        <label>Catatan</label>
+
+        <textarea
+          name="notes"
+          rows="3"
+          placeholder="Catatan tambahan"
+        >${escapeHtml(customer?.notes || "")}</textarea>
+
+        <div class="user-form-actions">
+
+          <button
+            class="btn primary"
+            type="submit">
+            Simpan
+          </button>
+
+          <button
+            class="btn"
+            type="button"
+            id="cancelCustomerBtn">
+            Batal
+          </button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  `;
+
+  $("cancelCustomerBtn").onclick = () => {
+
+    customerEditor = null;
+
+    editor.innerHTML = "";
+
+  };
+
+  $("customerForm").addEventListener(
+    "submit",
+    saveCustomer
+  );
+
+}
+
+
+// ----------------------------------------
+// SIMPAN CUSTOMER
+// ----------------------------------------
+
+async function saveCustomer(event) {
+
+  event.preventDefault();
+
+  const form = event.currentTarget;
+
+  const values = Object.fromEntries(
+    new FormData(form).entries()
+  );
+
+  const data = {
+    name: values.name.trim(),
+    phone: values.phone.trim(),
+    email: values.email.trim(),
+    address: values.address.trim(),
+    notes: values.notes.trim()
+  };
+
+  try {
+
+    if (customerEditor) {
+
+      data.customer_id = customerEditor.customer_id;
+
+      await api("updateCustomer", {
+        data: data
+      });
+
+      showCustomerMessage(
+        "Data customer berhasil diperbarui.",
+        "success"
+      );
+
+    } else {
+
+      await api("createCustomer", {
+        data: data
+      });
+
+      showCustomerMessage(
+        "Customer berhasil ditambahkan.",
+        "success"
+      );
+
+    }
+
+    customerEditor = null;
+
+    $("customerEditor").innerHTML = "";
+
+    await loadCustomers();
+
+  } catch (err) {
+
+    showCustomerMessage(
+      err.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// ----------------------------------------
+// AKSI EDIT DAN HAPUS CUSTOMER
+// ----------------------------------------
+
+async function handleCustomerAction(event) {
+
+  const button = event.target.closest("[data-action]");
+
+  if (!button) return;
+
+  const action = button.dataset.action;
+
+  const customerId = button.dataset.id;
+
+  const customer = customerList.find(item =>
+    String(item.customer_id) === String(customerId)
+  );
+
+  if (!customer) return;
+
+
+  try {
+
+    if (action === "edit") {
+
+      showCustomerEditor(customer);
+
+      return;
+
+    }
+
+
+    if (action === "delete") {
+
+      const confirmation = confirm(
+        "Hapus customer " + customer.name + "?"
+      );
+
+      if (!confirmation) return;
+
+      await api("deleteCustomer", {
+        data: {
+          customer_id: customerId
+        }
+      });
+
+      customerEditor = null;
+
+      $("customerEditor").innerHTML = "";
+
+      showCustomerMessage(
+        "Customer berhasil dihapus.",
+        "success"
+      );
+
+      await loadCustomers();
+
+    }
+
+  } catch (err) {
+
+    showCustomerMessage(
+      err.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// ----------------------------------------
+// PESAN DATA CUSTOMER
+// ----------------------------------------
+
+function showCustomerMessage(message, type = "success") {
+
+  const target = $("customerMessage");
+
+  if (!target) return;
+
+  target.innerHTML = `
+
+    <div class="user-message ${type}">
+      ${escapeHtml(message)}
+    </div>
+
+  `;
+
 }
