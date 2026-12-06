@@ -540,6 +540,36 @@ else if (name === "Daftar Meja") {
 
 }
 
+else if (name === "Katalog") {
+
+  renderMenuCatalog();
+
+}
+
+else if (name === "Menu Makanan") {
+
+  renderMenuByType("Makanan");
+
+}
+
+else if (name === "Menu Minuman") {
+
+  renderMenuByType("Minuman");
+
+}
+
+else if (name === "Menu Paket") {
+
+  renderMenuByType("Paket");
+
+}
+
+else if (name === "Daftar Meja") {
+
+  renderTableList();
+
+}
+
   // ======================================
   // MODUL LAINNYA
   // ======================================
