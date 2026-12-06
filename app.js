@@ -1,10 +1,17 @@
 
 const $ = id => document.getElementById(id);
 
+// ========================================
+// FORMAT RUPIAH
+// ========================================
+
+function formatRupiah(value) {
+  return "Rp " + Number(value || 0).toLocaleString("id-ID");
+}
+
 let session = null;
 let myPermissions = [];
 let currentPage = "";
-
 let userList = [];
 let userEditor = null;
 
@@ -724,9 +731,7 @@ document.querySelector(".sidebar").id = "sidebar";
 // ========================================
 // USER MANAGEMENT
 // ========================================
-window.formatRupiah = function(value) {
-  return "Rp " + Number(value || 0).toLocaleString("id-ID");
-};
+
 
 // ----------------------------------------
 // MENAMPILKAN HALAMAN PENGGUNA
