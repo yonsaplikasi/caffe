@@ -46,21 +46,22 @@ const menusByRole = {
     "Pengaturan Pengguna"
   ],
 
-  ORDER: [
-    "Dashboard Order",
-    "Menu Makanan",
-    "Menu Minuman",
-    "Menu Paket",
-    "Daftar Meja",
-    "Buat Pesanan",
-    "Tambah Pesanan",
-    "Catatan Pesanan",
-    "Pesanan Berjalan",
-    "Riwayat Pesanan",
-    "Pesanan Take Away",
-    "Pesanan Delivery",
-    "Panggil Kasir"
-  ],
+ ORDER: [
+  "Dashboard Order",
+  "Katalog",
+  "Menu Makanan",
+  "Menu Minuman",
+  "Menu Paket",
+  "Daftar Meja",
+  "Buat Pesanan",
+  "Tambah Pesanan",
+  "Catatan Pesanan",
+  "Pesanan Berjalan",
+  "Riwayat Pesanan",
+  "Pesanan Take Away",
+  "Pesanan Delivery",
+  "Panggil Kasir"
+],
 
   KASIR: [
     "Dashboard Kasir",
@@ -186,13 +187,23 @@ function getModulePermission(moduleName) {
 }
 
 
+
 function canViewModule(moduleName) {
+
+  if (moduleName === "Katalog") {
+    return [
+      "Menu Makanan",
+      "Menu Minuman",
+      "Menu Paket"
+    ].some(module => canViewModule(module));
+  }
 
   const permission = getModulePermission(moduleName);
 
   return !!permission && permissionValue(permission.can_view);
 
 }
+
 
 
 function canAddModule(moduleName) {
@@ -496,6 +507,36 @@ function renderPage(name) {
 else if (name === "Hak Akses Pengguna") {
 
   renderRoleAccessManagement();
+
+}
+
+else if (name === "Katalog") {
+
+  renderMenuCatalog();
+
+}
+
+else if (name === "Menu Makanan") {
+
+  renderMenuByType("Makanan");
+
+}
+
+else if (name === "Menu Minuman") {
+
+  renderMenuByType("Minuman");
+
+}
+
+else if (name === "Menu Paket") {
+
+  renderMenuByType("Paket");
+
+}
+
+else if (name === "Daftar Meja") {
+
+  renderTableList();
 
 }
 
@@ -1706,5 +1747,424 @@ function showRoleAccessMessage(message, type = "success") {
     </div>
 
   `;
+
+}
+
+
+// ========================================
+// KATALOG MENU
+// ========================================
+
+let catalogMenus = [];
+
+
+async function loadCatalogMenus() {
+
+  const result = await api("getMenus");
+
+  catalogMenus = Array.isArray(result)
+    ? result
+    : (result?.menus || []);
+
+  return catalogMenus;
+
+}
+
+
+function renderMenuCatalog() {
+
+  renderMenuPage("Katalog", "");
+
+}
+
+
+function renderMenuByType(type) {
+
+  renderMenuPage("Menu " + type, type);
+
+}
+
+
+async function renderMenuPage(title, selectedType) {
+
+  const content = $("content");
+
+  content.innerHTML = `
+    <div class="panel">
+
+      <div class="user-toolbar">
+        <div>
+          <h3>${escapeHtml(title)}</h3>
+          <p class="muted">
+            Daftar menu yang tersedia.
+          </p>
+        </div>
+
+        <button class="btn" id="reloadMenuBtn">
+          Muat Ulang
+        </button>
+      </div>
+
+      <div class="user-toolbar">
+
+        <input
+          type="search"
+          id="menuSearch"
+          placeholder="Cari nama menu..."
+        >
+
+        <select id="menuCategoryFilter">
+          <option value="">Semua Kategori</option>
+          <option value="Makanan">Makanan</option>
+          <option value="Minuman">Minuman</option>
+          <option value="Paket">Paket</option>
+        </select>
+
+      </div>
+
+      <div id="menuMessage" class="muted">
+        Memuat data menu...
+      </div>
+
+      <div
+        id="menuCatalogGrid"
+        class="quick-grid">
+      </div>
+
+    </div>
+  `;
+
+  const categoryFilter = $("menuCategoryFilter");
+
+  if (selectedType) {
+    categoryFilter.value = selectedType;
+    categoryFilter.disabled = true;
+  }
+
+  $("reloadMenuBtn").onclick = loadAndRenderMenus;
+
+  $("menuSearch").addEventListener("input", renderMenuCards);
+
+  categoryFilter.addEventListener("change", renderMenuCards);
+
+  await loadAndRenderMenus();
+
+}
+
+
+async function loadAndRenderMenus() {
+
+  const message = $("menuMessage");
+
+  if (message) {
+    message.textContent = "Memuat data menu...";
+  }
+
+  try {
+
+    await loadCatalogMenus();
+
+    renderMenuCards();
+
+  } catch (err) {
+
+    if (message) {
+      message.textContent = err.message;
+    }
+
+  }
+
+}
+
+
+function renderMenuCards() {
+
+  const grid = $("menuCatalogGrid");
+  const message = $("menuMessage");
+
+  if (!grid || !message) {
+    return;
+  }
+
+  const keyword = $("menuSearch").value
+    .trim()
+    .toLowerCase();
+
+  const selectedType = $("menuCategoryFilter").value;
+
+  const filteredMenus = catalogMenus.filter(menu => {
+
+    const matchesKeyword =
+      String(menu.name || "").toLowerCase().includes(keyword) ||
+      String(menu.sku || "").toLowerCase().includes(keyword);
+
+    const matchesType =
+      !selectedType ||
+      String(menu.type).trim() === selectedType;
+
+    return matchesKeyword && matchesType;
+
+  });
+
+  if (!filteredMenus.length) {
+
+    grid.innerHTML = "";
+
+    message.textContent = catalogMenus.length
+      ? "Tidak ada menu yang sesuai dengan pencarian."
+      : "Belum ada data menu aktif.";
+
+    return;
+
+  }
+
+  message.textContent =
+    "Menampilkan " + filteredMenus.length + " menu.";
+
+  grid.innerHTML = filteredMenus.map(menu => {
+
+    const image = menu.image_url
+      ? `
+        <img
+          src="${escapeHtml(menu.image_url)}"
+          alt="${escapeHtml(menu.name)}"
+          style="width:100%;height:150px;object-fit:cover;border-radius:10px 10px 0 0;"
+          onerror="this.style.display='none'"
+        >
+      `
+      : "";
+
+    return `
+      <div class="panel" style="padding:12px;">
+
+        ${image}
+
+        <div style="padding:8px 0;">
+
+          <span class="muted">
+            ${escapeHtml(menu.type)}
+          </span>
+
+          <h3>
+            ${escapeHtml(menu.name)}
+          </h3>
+
+          <p>
+            Rp ${Number(menu.price || 0).toLocaleString("id-ID")}
+          </p>
+
+          <small class="muted">
+            SKU: ${escapeHtml(menu.sku || "-")}
+          </small>
+
+        </div>
+
+      </div>
+    `;
+
+  }).join("");
+
+}
+
+
+// ========================================
+// DAFTAR MEJA
+// ========================================
+
+let tableList = [];
+
+
+async function renderTableList() {
+
+  $("content").innerHTML = `
+    <div class="panel">
+
+      <div class="user-toolbar">
+
+        <div>
+          <h3>Daftar Meja</h3>
+
+          <p class="muted">
+            Informasi meja dan kapasitas tempat duduk.
+          </p>
+        </div>
+
+        <button class="btn" id="reloadTableBtn">
+          Muat Ulang
+        </button>
+
+      </div>
+
+      <div class="user-toolbar">
+
+        <input
+          type="search"
+          id="tableSearch"
+          placeholder="Cari nama meja atau area..."
+        >
+
+        <select id="tableStatusFilter">
+          <option value="">Semua Status</option>
+          <option value="AVAILABLE">Tersedia</option>
+          <option value="OCCUPIED">Terisi</option>
+          <option value="RESERVED">Dipesan</option>
+        </select>
+
+      </div>
+
+      <div id="tableMessage" class="muted">
+        Memuat data meja...
+      </div>
+
+      <div class="table-wrap">
+
+        <table class="user-table">
+
+          <thead>
+            <tr>
+              <th>Nama Meja</th>
+              <th>Kapasitas</th>
+              <th>Area</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+
+          <tbody id="tableListBody">
+            <tr>
+              <td colspan="4">Memuat data...</td>
+            </tr>
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </div>
+  `;
+
+  $("reloadTableBtn").onclick = loadAndRenderTables;
+
+  $("tableSearch").addEventListener("input", renderTableRows);
+
+  $("tableStatusFilter").addEventListener("change", renderTableRows);
+
+  await loadAndRenderTables();
+
+}
+
+
+async function loadAndRenderTables() {
+
+  const message = $("tableMessage");
+
+  message.textContent = "Memuat data meja...";
+
+  try {
+
+    const result = await api("getTables");
+
+    tableList = Array.isArray(result)
+      ? result
+      : (result?.tables || []);
+
+    renderTableRows();
+
+  } catch (err) {
+
+    message.textContent = err.message;
+
+    $("tableListBody").innerHTML = `
+      <tr>
+        <td colspan="4">
+          ${escapeHtml(err.message)}
+        </td>
+      </tr>
+    `;
+
+  }
+
+}
+
+
+function renderTableRows() {
+
+  const tbody = $("tableListBody");
+  const message = $("tableMessage");
+
+  if (!tbody || !message) {
+    return;
+  }
+
+  const keyword = $("tableSearch").value
+    .trim()
+    .toLowerCase();
+
+  const selectedStatus = $("tableStatusFilter").value;
+
+  const filteredTables = tableList.filter(table => {
+
+    const matchesKeyword =
+      String(table.table_name || "").toLowerCase().includes(keyword) ||
+      String(table.area || "").toLowerCase().includes(keyword);
+
+    const matchesStatus =
+      !selectedStatus ||
+      String(table.status).toUpperCase() === selectedStatus;
+
+    return matchesKeyword && matchesStatus;
+
+  });
+
+  message.textContent =
+    "Total meja ditemukan: " + filteredTables.length;
+
+  if (!filteredTables.length) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="4">
+          Tidak ada data meja.
+        </td>
+      </tr>
+    `;
+
+    return;
+
+  }
+
+  tbody.innerHTML = filteredTables.map(table => {
+
+    const status = String(table.status || "").toUpperCase();
+
+    let statusLabel = status || "-";
+
+    if (status === "AVAILABLE") statusLabel = "Tersedia";
+    if (status === "OCCUPIED") statusLabel = "Terisi";
+    if (status === "RESERVED") statusLabel = "Dipesan";
+
+    return `
+      <tr>
+
+        <td>
+          ${escapeHtml(table.table_name)}
+        </td>
+
+        <td>
+          ${escapeHtml(table.capacity)}
+          orang
+        </td>
+
+        <td>
+          ${escapeHtml(table.area || "-")}
+        </td>
+
+        <td>
+          ${escapeHtml(statusLabel)}
+        </td>
+
+      </tr>
+    `;
+
+  }).join("");
 
 }
