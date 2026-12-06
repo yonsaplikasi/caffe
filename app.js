@@ -8,6 +8,9 @@ let currentPage = "";
 let userList = [];
 let userEditor = null;
 
+let roleAccessRows = [];
+let selectedAccessRole = "ORDER";
+
 
 // ========================================
 // MENU BERDASARKAN ROLE
@@ -490,7 +493,11 @@ function renderPage(name) {
     renderUserManagement();
 
   }
+else if (name === "Hak Akses Pengguna") {
 
+  renderRoleAccessManagement();
+
+}
 
   // ======================================
   // MODUL LAINNYA
@@ -1316,6 +1323,377 @@ async function handleMyPassword(event) {
 function showUserMessage(message, type = "success") {
 
   const target = $("userMessage");
+
+  if (!target) {
+    return;
+  }
+
+  target.innerHTML = `
+
+    <div class="user-message ${type}">
+      ${escapeHtml(message)}
+    </div>
+
+  `;
+
+}
+
+// ========================================
+// ROLE ACCESS MANAGEMENT
+// ========================================
+
+// ----------------------------------------
+// MENAMPILKAN HALAMAN HAK AKSES
+// ----------------------------------------
+
+async function renderRoleAccessManagement() {
+
+  $("content").innerHTML = `
+
+    <div class="panel">
+
+      <h3>Hak Akses Pengguna</h3>
+
+      <p class="muted">
+        Atur izin setiap role untuk menggunakan modul aplikasi.
+      </p>
+
+      <div id="roleAccessMessage"></div>
+
+      <div class="user-toolbar">
+
+        <div>
+          <label>Pilih Role</label>
+
+          <select id="accessRoleSelect">
+            <option value="ORDER">ORDER</option>
+            <option value="KASIR">KASIR</option>
+            <option value="DAPUR">DAPUR</option>
+          </select>
+        </div>
+
+        <button class="btn" id="reloadRoleAccessBtn">
+          Muat Ulang
+        </button>
+
+        <button class="btn primary" id="saveRoleAccessBtn">
+          Simpan Hak Akses
+        </button>
+
+      </div>
+
+      <div class="table-wrap">
+
+        <table class="user-table">
+
+          <thead>
+            <tr>
+              <th>Modul</th>
+              <th>Lihat</th>
+              <th>Tambah</th>
+              <th>Edit</th>
+              <th>Hapus</th>
+            </tr>
+          </thead>
+
+          <tbody id="roleAccessTableBody">
+            <tr>
+              <td colspan="5">Memuat data...</td>
+            </tr>
+          </tbody>
+
+        </table>
+
+      </div>
+
+      <p class="muted">
+        OWNER memiliki akses penuh secara otomatis.
+      </p>
+
+    </div>
+
+  `;
+
+  $("accessRoleSelect").value = selectedAccessRole;
+
+  $("accessRoleSelect").addEventListener("change", event => {
+
+    selectedAccessRole = event.target.value;
+
+    renderRoleAccessTable();
+
+  });
+
+  $("reloadRoleAccessBtn").onclick = loadRoleAccess;
+
+  $("saveRoleAccessBtn").onclick = saveRoleAccess;
+
+  await loadRoleAccess();
+
+}
+
+
+// ----------------------------------------
+// MEMUAT DATA HAK AKSES
+// ----------------------------------------
+
+async function loadRoleAccess() {
+
+  const tbody = $("roleAccessTableBody");
+
+  if (!tbody) {
+    return;
+  }
+
+  tbody.innerHTML = `
+    <tr>
+      <td colspan="5">Memuat data hak akses...</td>
+    </tr>
+  `;
+
+  try {
+
+    const result = await api("getRoleAccess");
+
+    roleAccessRows = Array.isArray(result)
+      ? result
+      : (Array.isArray(result?.access) ? result.access : []);
+
+    renderRoleAccessTable();
+
+    if (!roleAccessRows.length) {
+
+      showRoleAccessMessage(
+        "Data hak akses belum tersedia. Jalankan updateRoleAccessDatabase() di Apps Script.",
+        "error"
+      );
+
+      return;
+
+    }
+
+    showRoleAccessMessage(
+      "Data hak akses berhasil dimuat.",
+      "success"
+    );
+
+  } catch (err) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5">${escapeHtml(err.message)}</td>
+      </tr>
+    `;
+
+    showRoleAccessMessage(err.message, "error");
+
+  }
+
+}
+
+
+// ----------------------------------------
+// MENAMPILKAN TABEL HAK AKSES
+// ----------------------------------------
+
+function renderRoleAccessTable() {
+
+  const tbody = $("roleAccessTableBody");
+
+  if (!tbody) {
+    return;
+  }
+
+  const rows = roleAccessRows.filter(row =>
+    String(row.role || "").toUpperCase() === selectedAccessRole
+  );
+
+  if (!rows.length) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5">
+          Belum ada modul untuk role ${escapeHtml(selectedAccessRole)}.
+        </td>
+      </tr>
+    `;
+
+    return;
+
+  }
+
+  tbody.innerHTML = rows.map(row => {
+
+    const moduleName = String(row.module || "");
+
+    return `
+
+      <tr data-module="${escapeHtml(moduleName)}">
+
+        <td>
+          <b>${escapeHtml(moduleName)}</b>
+        </td>
+
+        <td>
+          <input
+            type="checkbox"
+            data-permission="can_view"
+            ${permissionValue(row.can_view) ? "checked" : ""}
+          >
+        </td>
+
+        <td>
+          <input
+            type="checkbox"
+            data-permission="can_add"
+            ${permissionValue(row.can_add) ? "checked" : ""}
+          >
+        </td>
+
+        <td>
+          <input
+            type="checkbox"
+            data-permission="can_edit"
+            ${permissionValue(row.can_edit) ? "checked" : ""}
+          >
+        </td>
+
+        <td>
+          <input
+            type="checkbox"
+            data-permission="can_delete"
+            ${permissionValue(row.can_delete) ? "checked" : ""}
+          >
+        </td>
+
+      </tr>
+
+    `;
+
+  }).join("");
+
+}
+
+
+// ----------------------------------------
+// MENYIMPAN HAK AKSES
+// ----------------------------------------
+
+async function saveRoleAccess() {
+
+  const tbody = $("roleAccessTableBody");
+
+  const saveButton = $("saveRoleAccessBtn");
+
+  if (!tbody || !saveButton) {
+    return;
+  }
+
+  const tableRows = Array.from(
+    tbody.querySelectorAll("tr[data-module]")
+  );
+
+  if (!tableRows.length) {
+
+    showRoleAccessMessage(
+      "Tidak ada data yang dapat disimpan.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  const changes = tableRows.map(row => {
+
+    const getPermission = name => {
+
+      const checkbox = row.querySelector(
+        `[data-permission="${name}"]`
+      );
+
+      return checkbox ? checkbox.checked : false;
+
+    };
+
+    return {
+
+      role: selectedAccessRole,
+
+      module: row.dataset.module,
+
+      can_view: getPermission("can_view"),
+
+      can_add: getPermission("can_add"),
+
+      can_edit: getPermission("can_edit"),
+
+      can_delete: getPermission("can_delete")
+
+    };
+
+  });
+
+  saveButton.disabled = true;
+
+  saveButton.textContent = "Menyimpan...";
+
+  try {
+
+    for (const item of changes) {
+
+      await api("saveRoleAccess", {
+        data: item
+      });
+
+    }
+
+    roleAccessRows = roleAccessRows.map(row => {
+
+      if (
+        String(row.role).toUpperCase() !== selectedAccessRole
+      ) {
+        return row;
+      }
+
+      const updated = changes.find(item =>
+        String(item.module) === String(row.module)
+      );
+
+      return updated ? {...row, ...updated} : row;
+
+    });
+
+    showRoleAccessMessage(
+      "Hak akses " + selectedAccessRole + " berhasil disimpan.",
+      "success"
+    );
+
+  } catch (err) {
+
+    showRoleAccessMessage(
+      "Gagal menyimpan: " + err.message,
+      "error"
+    );
+
+  } finally {
+
+    saveButton.disabled = false;
+
+    saveButton.textContent = "Simpan Hak Akses";
+
+  }
+
+}
+
+
+// ----------------------------------------
+// PESAN HAK AKSES
+// ----------------------------------------
+
+function showRoleAccessMessage(message, type = "success") {
+
+  const target = $("roleAccessMessage");
 
   if (!target) {
     return;
