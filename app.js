@@ -3420,3 +3420,456 @@ function showCustomerMessage(message, type = "success") {
   `;
 
 }
+
+// ======================================
+// DATA SUPPLIER
+// ======================================
+
+let supplierList = [];
+let supplierEditor = null;
+let supplierFilter = "ALL";
+
+
+function renderSupplierManagement() {
+
+  $("content").innerHTML = `
+
+    <div class="panel">
+
+      <div class="user-toolbar">
+
+        <input
+          type="text"
+          id="supplierSearch"
+          placeholder="Cari nama, kode, kontak, atau telepon..."
+        >
+
+        <select id="supplierFilter">
+          <option value="ALL">Semua Supplier</option>
+          <option value="ACTIVE">Aktif</option>
+          <option value="INACTIVE">Tidak Aktif</option>
+        </select>
+
+        <button class="btn primary" id="addSupplierBtn">
+          + Tambah Supplier
+        </button>
+
+      </div>
+
+      <div id="supplierStats" class="user-stats"></div>
+
+      <div id="supplierMessage" class="user-message"></div>
+
+      <div id="supplierEditor"></div>
+
+      <div id="supplierTable" class="table-wrap">
+        Memuat data supplier...
+      </div>
+
+    </div>
+
+  `;
+
+  $("supplierSearch").addEventListener("input", renderSupplierTable);
+
+  $("supplierFilter").addEventListener("change", function() {
+    supplierFilter = this.value;
+    renderSupplierTable();
+  });
+
+  $("addSupplierBtn").onclick = function() {
+    showSupplierEditor();
+  };
+
+  loadSuppliers();
+
+}
+
+
+async function loadSuppliers() {
+
+  try {
+
+    const result = await api("getSuppliers");
+
+    supplierList = Array.isArray(result)
+      ? result
+      : (result.suppliers || []);
+
+    renderSupplierTable();
+
+  } catch (error) {
+
+    $("supplierTable").innerHTML = `
+      <div class="panel">
+        Gagal memuat supplier: ${escapeHtml(error.message)}
+      </div>
+    `;
+
+  }
+
+}
+
+
+function isSupplierActive(value) {
+
+  return value === true ||
+    String(value).toLowerCase() === "true" ||
+    String(value) === "1";
+
+}
+
+
+function renderSupplierTable() {
+
+  const search = $("supplierSearch").value.toLowerCase();
+
+  const filtered = supplierList.filter(supplier => {
+
+    const text = [
+      supplier.supplier_code,
+      supplier.name,
+      supplier.contact_person,
+      supplier.phone,
+      supplier.email
+    ].join(" ").toLowerCase();
+
+    const matchSearch = text.includes(search);
+
+    const active = isSupplierActive(supplier.active);
+
+    const matchFilter =
+      supplierFilter === "ALL" ||
+      (supplierFilter === "ACTIVE" && active) ||
+      (supplierFilter === "INACTIVE" && !active);
+
+    return matchSearch && matchFilter;
+
+  });
+
+  const activeCount = supplierList.filter(s =>
+    isSupplierActive(s.active)
+  ).length;
+
+  const inactiveCount = supplierList.length - activeCount;
+
+  $("supplierStats").innerHTML = `
+    <div class="stat">
+      <small>Total Supplier</small>
+      <strong>${supplierList.length}</strong>
+    </div>
+
+    <div class="stat">
+      <small>Aktif</small>
+      <strong>${activeCount}</strong>
+    </div>
+
+    <div class="stat">
+      <small>Tidak Aktif</small>
+      <strong>${inactiveCount}</strong>
+    </div>
+  `;
+
+  if (!filtered.length) {
+
+    $("supplierTable").innerHTML = `
+      <div class="empty-state">
+        Tidak ada data supplier.
+      </div>
+    `;
+
+    return;
+
+  }
+
+  $("supplierTable").innerHTML = `
+
+    <table class="user-table">
+
+      <thead>
+        <tr>
+          <th>Kode</th>
+          <th>Nama Supplier</th>
+          <th>Kontak</th>
+          <th>Telepon</th>
+          <th>Email</th>
+          <th>Status</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+
+      <tbody>
+
+        ${filtered.map(supplier => {
+
+          const active = isSupplierActive(supplier.active);
+
+          return `
+            <tr>
+
+              <td>${escapeHtml(supplier.supplier_code || "-")}</td>
+
+              <td>
+                <b>${escapeHtml(supplier.name || "-")}</b>
+              </td>
+
+              <td>${escapeHtml(supplier.contact_person || "-")}</td>
+
+              <td>${escapeHtml(supplier.phone || "-")}</td>
+
+              <td>${escapeHtml(supplier.email || "-")}</td>
+
+              <td>
+                <span class="supplier-status ${active ? "active" : "inactive"}">
+                  ${active ? "Aktif" : "Tidak Aktif"}
+                </span>
+              </td>
+
+              <td class="user-actions">
+
+                <button
+                  class="btn"
+                  onclick="handleSupplierAction('edit','${escapeHtml(supplier.supplier_id)}')">
+                  Edit
+                </button>
+
+                <button
+                  class="btn"
+                  onclick="handleSupplierAction('toggle','${escapeHtml(supplier.supplier_id)}')">
+                  ${active ? "Nonaktifkan" : "Aktifkan"}
+                </button>
+
+                <button
+                  class="btn danger"
+                  onclick="handleSupplierAction('delete','${escapeHtml(supplier.supplier_id)}')">
+                  Hapus
+                </button>
+
+              </td>
+
+            </tr>
+          `;
+
+        }).join("")}
+
+      </tbody>
+
+    </table>
+
+  `;
+
+}
+
+
+function showSupplierEditor(supplier = null) {
+
+  supplierEditor = supplier;
+
+  const editing = !!supplier;
+
+  $("supplierEditor").innerHTML = `
+
+    <div class="panel">
+
+      <h3>${editing ? "Edit Supplier" : "Tambah Supplier"}</h3>
+
+      <form id="supplierForm">
+
+        <div class="supplier-form-grid">
+
+          <div>
+            <label>Nama Supplier *</label>
+            <input
+              id="supplierName"
+              required
+              value="${escapeHtml(supplier?.name || "")}"
+            >
+          </div>
+
+          <div>
+            <label>Nama Kontak</label>
+            <input
+              id="supplierContact"
+              value="${escapeHtml(supplier?.contact_person || "")}"
+            >
+          </div>
+
+          <div>
+            <label>Nomor Telepon</label>
+            <input
+              id="supplierPhone"
+              value="${escapeHtml(supplier?.phone || "")}"
+            >
+          </div>
+
+          <div>
+            <label>Email</label>
+            <input
+              id="supplierEmail"
+              type="email"
+              value="${escapeHtml(supplier?.email || "")}"
+            >
+          </div>
+
+          <div class="supplier-full">
+            <label>Alamat</label>
+            <textarea id="supplierAddress">${escapeHtml(supplier?.address || "")}</textarea>
+          </div>
+
+          <div class="supplier-full">
+            <label>Catatan</label>
+            <textarea id="supplierNotes">${escapeHtml(supplier?.notes || "")}</textarea>
+          </div>
+
+        </div>
+
+        <div class="user-form-actions">
+
+          <button type="submit" class="btn primary">
+            Simpan
+          </button>
+
+          <button type="button" class="btn" id="cancelSupplierBtn">
+            Batal
+          </button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  `;
+
+  $("supplierForm").onsubmit = saveSupplier;
+
+  $("cancelSupplierBtn").onclick = function() {
+    $("supplierEditor").innerHTML = "";
+    supplierEditor = null;
+  };
+
+}
+
+
+async function saveSupplier(event) {
+
+  event.preventDefault();
+
+  const data = {
+
+    supplier_id: supplierEditor?.supplier_id || "",
+
+    name: $("supplierName").value.trim(),
+
+    contact_person: $("supplierContact").value.trim(),
+
+    phone: $("supplierPhone").value.trim(),
+
+    email: $("supplierEmail").value.trim(),
+
+    address: $("supplierAddress").value.trim(),
+
+    notes: $("supplierNotes").value.trim()
+
+  };
+
+  try {
+
+    if (supplierEditor) {
+
+      await api("updateSupplier", { data });
+
+      showSupplierMessage("Supplier berhasil diperbarui.");
+
+    } else {
+
+      await api("createSupplier", { data });
+
+      showSupplierMessage("Supplier berhasil ditambahkan.");
+
+    }
+
+    supplierEditor = null;
+
+    $("supplierEditor").innerHTML = "";
+
+    await loadSuppliers();
+
+  } catch (error) {
+
+    showSupplierMessage(error.message, true);
+
+  }
+
+}
+
+
+async function handleSupplierAction(action, supplierId) {
+
+  const supplier = supplierList.find(item =>
+    String(item.supplier_id) === String(supplierId)
+  );
+
+  if (!supplier) return;
+
+  try {
+
+    if (action === "edit") {
+
+      showSupplierEditor(supplier);
+
+      return;
+
+    }
+
+    if (action === "delete") {
+
+      if (!confirm("Yakin ingin menghapus supplier ini?")) return;
+
+      await api("deleteSupplier", {
+        data: { supplier_id: supplierId }
+      });
+
+      showSupplierMessage("Supplier berhasil dihapus.");
+
+    }
+
+    if (action === "toggle") {
+
+      const active = isSupplierActive(supplier.active);
+
+      await api("setSupplierActive", {
+        data: {
+          supplier_id: supplierId,
+          active: !active
+        }
+      });
+
+      showSupplierMessage("Status supplier berhasil diperbarui.");
+
+    }
+
+    await loadSuppliers();
+
+  } catch (error) {
+
+    showSupplierMessage(error.message, true);
+
+  }
+
+}
+
+
+function showSupplierMessage(message, isError = false) {
+
+  const element = $("supplierMessage");
+
+  if (!element) return;
+
+  element.innerHTML = `
+    <div class="${isError ? "error-message" : "success-message"}">
+      ${escapeHtml(message)}
+    </div>
+  `;
+
+}
