@@ -24,6 +24,7 @@ const menusByRole = {
     "Data Karyawan",
     "Hak Akses Pengguna",
     "Data Menu",
+    "Pengaturan Paket",
     "Kategori Menu",
     "Pembelian",
     "Stok Barang",
@@ -44,6 +45,7 @@ const menusByRole = {
     "Laporan Stok",
     "Pengaturan",
     "Pengaturan Pengguna"
+    
   ],
 
  ORDER: [
@@ -509,7 +511,13 @@ else if (name === "Hak Akses Pengguna") {
   renderRoleAccessManagement();
 
 }
+else if (name === "Menu Paket") {
+  renderPackageCatalog();
+}
 
+ else if (name === "Pengaturan Paket") {
+  renderPackageManagement();
+} 
 else if (name === "Katalog") {
 
   renderMenuCatalog();
@@ -2197,4 +2205,567 @@ function renderTableRows() {
 
   }).join("");
 
+}
+
+/* =====================================================
+   PACKAGE MANAGEMENT - FRONTEND
+===================================================== */
+
+let packageList = [];
+let packageMenuList = [];
+let packageEditorId = null;
+
+
+/**
+ * Memuat data paket dari backend.
+ */
+async function loadPackages() {
+  const result = await api("getPackages");
+
+  packageList = Array.isArray(result)
+    ? result
+    : (result.packages || []);
+
+  return packageList;
+}
+
+
+/**
+ * Memuat menu aktif untuk komposisi paket.
+ */
+async function loadPackageMenus() {
+  const result = await api("getMenus");
+
+  packageMenuList = Array.isArray(result)
+    ? result
+    : (result.menus || []);
+
+  packageMenuList = packageMenuList.filter(function(menu) {
+    return String(menu.type).trim() !== "Paket" &&
+      String(menu.active).toLowerCase() !== "false";
+  });
+
+  return packageMenuList;
+}
+
+
+/**
+ * Halaman katalog paket untuk ORDER.
+ */
+async function renderPackageCatalog() {
+  $("content").innerHTML = `
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Menu Paket</h3>
+          <p class="muted">Daftar paket yang tersedia.</p>
+        </div>
+        <button class="btn" id="reloadPackageCatalog">
+          Muat Ulang
+        </button>
+      </div>
+
+      <input
+        id="packageCatalogSearch"
+        placeholder="Cari nama paket..."
+      >
+
+      <p id="packageCatalogMessage" class="muted">
+        Memuat paket...
+      </p>
+
+      <div id="packageCatalogGrid" class="package-grid"></div>
+    </div>
+  `;
+
+  $("reloadPackageCatalog").onclick = loadPackageCatalog;
+
+  $("packageCatalogSearch").addEventListener(
+    "input",
+    renderPackageCatalogCards
+  );
+
+  await loadPackageCatalog();
+}
+
+
+/**
+ * Memuat katalog paket.
+ */
+async function loadPackageCatalog() {
+  const message = $("packageCatalogMessage");
+
+  message.textContent = "Memuat paket...";
+
+  try {
+    await loadPackages();
+    renderPackageCatalogCards();
+  } catch (error) {
+    message.textContent = error.message;
+  }
+}
+
+
+/**
+ * Menampilkan kartu paket.
+ */
+function renderPackageCatalogCards() {
+  const grid = $("packageCatalogGrid");
+  const message = $("packageCatalogMessage");
+
+  if (!grid || !message) return;
+
+  const keyword = $("packageCatalogSearch")
+    .value
+    .trim()
+    .toLowerCase();
+
+  const filtered = packageList.filter(function(item) {
+    return String(item.name || "")
+      .toLowerCase()
+      .includes(keyword);
+  });
+
+  if (!filtered.length) {
+    grid.innerHTML = "";
+    message.textContent = "Belum ada paket yang tersedia.";
+    return;
+  }
+
+  message.textContent = filtered.length + " paket tersedia.";
+
+  grid.innerHTML = filtered.map(function(item) {
+    return `
+      <div class="package-card">
+        <div class="package-card-body">
+          <span class="package-label">PAKET</span>
+          <h3>${escapeHtml(item.name)}</h3>
+          <p>${escapeHtml(item.description || "")}</p>
+          <strong>
+            ${formatRupiah(item.price)}
+          </strong>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+
+/**
+ * Halaman pengelolaan paket untuk OWNER.
+ */
+async function renderPackageManagement() {
+  $("content").innerHTML = `
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Pengaturan Paket</h3>
+          <p class="muted">
+            Tambah dan kelola paket menu kafe.
+          </p>
+        </div>
+
+        <button class="btn primary" id="addPackageBtn">
+          + Tambah Paket
+        </button>
+      </div>
+
+      <input
+        id="packageManagementSearch"
+        placeholder="Cari paket..."
+      >
+
+      <p id="packageManagementMessage" class="muted">
+        Memuat data...
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nama Paket</th>
+              <th>Harga</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="packageManagementBody"></tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  $("addPackageBtn").onclick = function() {
+    showPackageEditor();
+  };
+
+  $("packageManagementSearch").addEventListener(
+    "input",
+    renderPackageManagementRows
+  );
+
+  await loadPackageManagement();
+}
+
+
+/**
+ * Memuat data pengelolaan paket.
+ */
+async function loadPackageManagement() {
+  const message = $("packageManagementMessage");
+
+  message.textContent = "Memuat data paket...";
+
+  try {
+    await loadPackages();
+    renderPackageManagementRows();
+  } catch (error) {
+    message.textContent = error.message;
+  }
+}
+
+
+/**
+ * Menampilkan tabel paket.
+ */
+function renderPackageManagementRows() {
+  const body = $("packageManagementBody");
+  const message = $("packageManagementMessage");
+
+  if (!body || !message) return;
+
+  const keyword = $("packageManagementSearch")
+    .value
+    .trim()
+    .toLowerCase();
+
+  const filtered = packageList.filter(function(item) {
+    return String(item.name || "")
+      .toLowerCase()
+      .includes(keyword);
+  });
+
+  if (!filtered.length) {
+    body.innerHTML = `
+      <tr>
+        <td colspan="4">Belum ada data paket.</td>
+      </tr>
+    `;
+
+    message.textContent = "Tidak ada paket ditemukan.";
+    return;
+  }
+
+  message.textContent = filtered.length + " paket ditemukan.";
+
+  body.innerHTML = filtered.map(function(item) {
+    const active =
+      String(item.active).toLowerCase() !== "false";
+
+    return `
+      <tr>
+        <td>
+          <b>${escapeHtml(item.name)}</b>
+          <small>${escapeHtml(item.description || "")}</small>
+        </td>
+
+        <td>${formatRupiah(item.price)}</td>
+
+        <td>
+          ${active ? "Aktif" : "Nonaktif"}
+        </td>
+
+        <td>
+          <button
+            class="btn small"
+            onclick="editPackage('${escapeHtml(item.package_id)}')"
+          >
+            Edit
+          </button>
+
+          <button
+            class="btn small"
+            onclick="togglePackage('${escapeHtml(item.package_id)}', ${!active})"
+          >
+            ${active ? "Nonaktifkan" : "Aktifkan"}
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+
+/**
+ * Menampilkan form tambah paket.
+ */
+async function showPackageEditor(packageId) {
+  packageEditorId = packageId || null;
+
+  try {
+    await loadPackageMenus();
+
+    let selectedPackage = null;
+    let selectedDetails = [];
+
+    if (packageEditorId) {
+      await loadPackages();
+
+      selectedPackage = packageList.find(function(item) {
+        return String(item.package_id) === String(packageEditorId);
+      });
+
+      if (!selectedPackage) {
+        throw new Error("Paket tidak ditemukan.");
+      }
+
+      const result = await api("getPackages");
+
+      const details = result.details || [];
+
+      selectedDetails = details.filter(function(item) {
+        return String(item.package_id) === String(packageEditorId);
+      });
+    }
+
+    const selectedMap = {};
+
+    selectedDetails.forEach(function(item) {
+      selectedMap[item.menu_id] = Number(item.qty);
+    });
+
+    $("content").innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>${selectedPackage ? "Edit Paket" : "Tambah Paket"}</h3>
+            <p class="muted">
+              Atur informasi dan komposisi paket.
+            </p>
+          </div>
+        </div>
+
+        <form id="packageForm">
+
+          <label>Nama Paket</label>
+          <input
+            id="packageName"
+            required
+            value="${escapeHtml(selectedPackage?.name || "")}"
+            placeholder="Contoh: Paket Hemat A"
+          >
+
+          <label>Harga Paket</label>
+          <input
+            id="packagePrice"
+            type="number"
+            min="1"
+            required
+            value="${selectedPackage?.price || ""}"
+            placeholder="30000"
+          >
+
+          <label>Deskripsi</label>
+          <textarea
+            id="packageDescription"
+            placeholder="Deskripsi paket"
+          >${escapeHtml(selectedPackage?.description || "")}</textarea>
+
+          <h3>Komposisi Paket</h3>
+
+          <p class="muted">
+            Pilih menu dan tentukan jumlahnya.
+          </p>
+
+          <div class="package-menu-list">
+            ${packageMenuList.map(function(menu) {
+              const qty = selectedMap[menu.menu_id] || "";
+
+              return `
+                <div class="package-menu-row">
+                  <label>
+                    <input
+                      type="checkbox"
+                      class="package-menu-check"
+                      value="${escapeHtml(menu.menu_id)}"
+                      ${qty ? "checked" : ""}
+                    >
+
+                    <span>
+                      <b>${escapeHtml(menu.name)}</b>
+                      <small>${formatRupiah(menu.price)}</small>
+                    </span>
+                  </label>
+
+                  <input
+                    type="number"
+                    class="package-menu-qty"
+                    data-menu-id="${escapeHtml(menu.menu_id)}"
+                    min="1"
+                    value="${qty}"
+                    placeholder="Qty"
+                    ${qty ? "" : "disabled"}
+                  >
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn" id="cancelPackageBtn">
+              Kembali
+            </button>
+
+            <button type="submit" class="btn primary">
+              Simpan Paket
+            </button>
+          </div>
+
+          <p id="packageEditorMessage" class="error"></p>
+
+        </form>
+      </div>
+    `;
+
+    document.querySelectorAll(".package-menu-check").forEach(function(check) {
+      check.addEventListener("change", function() {
+        const row = check.closest(".package-menu-row");
+        const qtyInput = row.querySelector(".package-menu-qty");
+
+        qtyInput.disabled = !check.checked;
+
+        if (check.checked && !qtyInput.value) {
+          qtyInput.value = "1";
+        }
+      });
+    });
+
+    $("cancelPackageBtn").onclick = function() {
+      renderPackageManagement();
+    };
+
+    $("packageForm").onsubmit = savePackage;
+
+  } catch (error) {
+    $("content").innerHTML = `
+      <div class="panel">
+        <p class="error">${escapeHtml(error.message)}</p>
+        <button class="btn" onclick="renderPackageManagement()">
+          Kembali
+        </button>
+      </div>
+    `;
+  }
+}
+
+
+/**
+ * Mengambil data komposisi dari form.
+ */
+function collectPackageItems() {
+  const items = [];
+
+  document.querySelectorAll(".package-menu-check:checked")
+    .forEach(function(check) {
+
+      const row = check.closest(".package-menu-row");
+      const qty = Number(
+        row.querySelector(".package-menu-qty").value
+      );
+
+      items.push({
+        menu_id: check.value,
+        qty: qty
+      });
+
+    });
+
+  return items;
+}
+
+
+/**
+ * Menyimpan paket baru atau mengubah paket.
+ */
+async function savePackage(event) {
+  event.preventDefault();
+
+  const message = $("packageEditorMessage");
+
+  const data = {
+    name: $("packageName").value.trim(),
+    price: Number($("packagePrice").value),
+    description: $("packageDescription").value.trim(),
+    items: collectPackageItems()
+  };
+
+  if (!data.items.length) {
+    message.textContent = "Pilih minimal satu menu.";
+    return;
+  }
+
+  if (data.items.some(function(item) {
+    return !Number.isInteger(item.qty) || item.qty <= 0;
+  })) {
+    message.textContent = "Jumlah setiap menu harus lebih dari nol.";
+    return;
+  }
+
+  try {
+    if (packageEditorId) {
+      data.package_id = packageEditorId;
+
+      await api("updatePackage", {
+        data: data
+      });
+
+    } else {
+      await api("createPackage", {
+        data: data
+      });
+    }
+
+    alert("Paket berhasil disimpan.");
+
+    await renderPackageManagement();
+
+  } catch (error) {
+    message.textContent = error.message;
+  }
+}
+
+
+/**
+ * Membuka editor paket.
+ */
+function editPackage(packageId) {
+  showPackageEditor(packageId);
+}
+
+
+/**
+ * Mengubah status paket.
+ */
+async function togglePackage(packageId, active) {
+  const confirmation = confirm(
+    active
+      ? "Aktifkan paket ini?"
+      : "Nonaktifkan paket ini?"
+  );
+
+  if (!confirmation) return;
+
+  try {
+    await api("setPackageActive", {
+      data: {
+        package_id: packageId,
+        active: active
+      }
+    });
+
+    await loadPackageManagement();
+
+  } catch (error) {
+    alert(error.message);
+  }
 }
