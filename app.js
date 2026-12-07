@@ -5010,6 +5010,7 @@ function renderMenuManagementTable() {
 // FORM TAMBAH / EDIT MENU
 // ----------------------------------------
 
+
 function showMenuManagementEditor(menu = null) {
 
   menuManagementEditor = menu;
@@ -5049,10 +5050,17 @@ function showMenuManagementEditor(menu = null) {
             <label>SKU / Kode Menu</label>
 
             <input
-              id="managementMenuSku"
-              value="${escapeHtml(menu?.sku || "")}"
-              placeholder="Contoh: MKN001"
+              type="text"
+              value="${editing ? escapeHtml(menu?.sku || "") : "Otomatis dibuat saat disimpan"}"
+              readonly
+              style="background:#f1f1f1; color:#666;"
             >
+
+            ${!editing ? `
+              <small style="color:#777;">
+                SKU akan dibuat otomatis oleh sistem.
+              </small>
+            ` : ""}
           </div>
 
           <div>
@@ -5226,9 +5234,11 @@ function showMenuManagementEditor(menu = null) {
 }
 
 
+
 // ----------------------------------------
 // SIMPAN MENU
 // ----------------------------------------
+
 
 async function saveMenuManagement(event) {
 
@@ -5237,8 +5247,6 @@ async function saveMenuManagement(event) {
   const data = {
 
     menu_id: menuManagementEditor?.menu_id || "",
-
-    sku: $("managementMenuSku").value.trim(),
 
     name: $("managementMenuName").value.trim(),
 
@@ -5274,10 +5282,11 @@ async function saveMenuManagement(event) {
 
     } else {
 
-      await api("createMenu", { data });
+      const result = await api("createMenu", { data });
 
       showMenuManagementMessage(
-        "Menu berhasil ditambahkan.",
+        "Menu berhasil ditambahkan. SKU: " +
+        (result?.sku || "berhasil dibuat"),
         "success"
       );
 
@@ -5299,6 +5308,7 @@ async function saveMenuManagement(event) {
   }
 
 }
+
 
 
 // ----------------------------------------
