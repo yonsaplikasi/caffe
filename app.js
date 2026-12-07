@@ -4811,7 +4811,8 @@ async function loadMenuManagement() {
     menuManagementCategories = Array.isArray(result?.categories)
       ? result.categories
       : [];
-
+console.log("HASIL API:", result);
+console.log("KATEGORI:", menuManagementCategories);
     renderMenuManagementTable();
 
     showMenuManagementMessage(
