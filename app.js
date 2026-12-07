@@ -541,7 +541,15 @@ else if (name === "Data Karyawan") {
   renderEmployeeManagement();
 
 }
+// ======================================
+// DATA MENU - OWNER
+// ======================================
 
+else if (name === "Data Menu") {
+
+  renderMenuManagement();
+
+}
   // ======================================
   // PENGATURAN PENGGUNA
   // ======================================
@@ -4608,6 +4616,790 @@ async function handleEmployeeAction(event) {
 function showEmployeeMessage(message, type = "success") {
 
   const target = $("employeeMessage");
+
+  if (!target) return;
+
+  target.innerHTML = `
+
+    <div class="user-message ${type}">
+      ${escapeHtml(message)}
+    </div>
+
+  `;
+
+}
+
+// ========================================
+// DATA MENU - OWNER MANAGEMENT
+// ========================================
+
+let menuManagementList = [];
+let menuManagementCategories = [];
+let menuManagementEditor = null;
+let menuManagementFilter = "ALL";
+
+
+// ----------------------------------------
+// HALAMAN DATA MENU
+// ----------------------------------------
+
+async function renderMenuManagement() {
+
+  menuManagementEditor = null;
+  menuManagementFilter = "ALL";
+
+  $("content").innerHTML = `
+
+    <div class="panel">
+
+      <h3>Data Menu</h3>
+
+      <p class="muted">
+        Mengelola daftar makanan, minuman, dan paket menu.
+      </p>
+
+      <div id="menuManagementMessage"></div>
+
+      <div class="user-stats">
+
+        <div class="stat">
+          <small>Total Menu</small>
+          <strong id="managementTotalMenus">0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Menu Aktif</small>
+          <strong id="managementActiveMenus">0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Menu Nonaktif</small>
+          <strong id="managementInactiveMenus">0</strong>
+        </div>
+
+      </div>
+
+      <div class="user-toolbar">
+
+        <h3>Daftar Menu</h3>
+
+        <button
+          class="btn primary"
+          id="addManagementMenuBtn">
+          + Tambah Menu
+        </button>
+
+      </div>
+
+      <div id="menuManagementEditor"></div>
+
+      <div class="customer-toolbar">
+
+        <input
+          type="search"
+          id="managementMenuSearch"
+          placeholder="Cari SKU atau nama menu..."
+        >
+
+        <select id="managementMenuTypeFilter">
+          <option value="ALL">Semua Tipe</option>
+          <option value="Makanan">Makanan</option>
+          <option value="Minuman">Minuman</option>
+          <option value="Paket">Paket</option>
+        </select>
+
+        <select id="managementMenuStatusFilter">
+          <option value="ALL">Semua Status</option>
+          <option value="ACTIVE">Aktif</option>
+          <option value="INACTIVE">Nonaktif</option>
+        </select>
+
+        <button class="btn" id="reloadManagementMenuBtn">
+          Muat Ulang
+        </button>
+
+      </div>
+
+      <div class="table-wrap">
+
+        <table class="user-table">
+
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Nama Menu</th>
+              <th>Tipe</th>
+              <th>Harga Jual</th>
+              <th>Harga Modal</th>
+              <th>Stasiun</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+
+          <tbody id="managementMenuTableBody">
+
+            <tr>
+              <td colspan="8">Memuat data menu...</td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </div>
+
+  `;
+
+  $("addManagementMenuBtn").onclick = function() {
+    showMenuManagementEditor();
+  };
+
+  $("reloadManagementMenuBtn").onclick = loadMenuManagement;
+
+  $("managementMenuSearch").addEventListener(
+    "input",
+    renderMenuManagementTable
+  );
+
+  $("managementMenuTypeFilter").addEventListener(
+    "change",
+    renderMenuManagementTable
+  );
+
+  $("managementMenuStatusFilter").addEventListener(
+    "change",
+    renderMenuManagementTable
+  );
+
+  $("managementMenuTableBody").addEventListener(
+    "click",
+    handleMenuManagementAction
+  );
+
+  await loadMenuManagement();
+
+}
+
+
+// ----------------------------------------
+// MEMUAT DATA MENU
+// ----------------------------------------
+
+async function loadMenuManagement() {
+
+  const tbody = $("managementMenuTableBody");
+
+  if (!tbody) return;
+
+  tbody.innerHTML = `
+    <tr>
+      <td colspan="8">Memuat data menu...</td>
+    </tr>
+  `;
+
+  try {
+
+    const result = await api("getMenuManagement");
+
+    menuManagementList = Array.isArray(result?.menus)
+      ? result.menus
+      : [];
+
+    menuManagementCategories = Array.isArray(result?.categories)
+      ? result.categories
+      : [];
+
+    renderMenuManagementTable();
+
+    showMenuManagementMessage(
+      "Data menu berhasil dimuat.",
+      "success"
+    );
+
+  } catch (err) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8">
+          ${escapeHtml(err.message)}
+        </td>
+      </tr>
+    `;
+
+    showMenuManagementMessage(
+      err.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// ----------------------------------------
+// CEK STATUS MENU
+// ----------------------------------------
+
+function isMenuManagementActive(value) {
+
+  if (
+    value === true ||
+    value === 1 ||
+    String(value).toLowerCase() === "true" ||
+    String(value) === "1"
+  ) {
+    return true;
+  }
+
+  return false;
+
+}
+
+
+// ----------------------------------------
+// TABEL DATA MENU
+// ----------------------------------------
+
+function renderMenuManagementTable() {
+
+  const tbody = $("managementMenuTableBody");
+
+  if (!tbody) return;
+
+  const keyword = $("managementMenuSearch")
+    .value
+    .trim()
+    .toLowerCase();
+
+  const selectedType = $("managementMenuTypeFilter").value;
+
+  const selectedStatus = $("managementMenuStatusFilter").value;
+
+  const filtered = menuManagementList.filter(menu => {
+
+    const searchable = [
+      menu.sku,
+      menu.name,
+      menu.description
+    ].join(" ").toLowerCase();
+
+    const matchSearch = searchable.includes(keyword);
+
+    const matchType =
+      selectedType === "ALL" ||
+      String(menu.type) === selectedType;
+
+    const active = isMenuManagementActive(menu.active);
+
+    const matchStatus =
+      selectedStatus === "ALL" ||
+      (selectedStatus === "ACTIVE" && active) ||
+      (selectedStatus === "INACTIVE" && !active);
+
+    return matchSearch && matchType && matchStatus;
+
+  });
+
+  const activeCount = menuManagementList.filter(menu =>
+    isMenuManagementActive(menu.active)
+  ).length;
+
+  $("managementTotalMenus").textContent =
+    menuManagementList.length;
+
+  $("managementActiveMenus").textContent =
+    activeCount;
+
+  $("managementInactiveMenus").textContent =
+    menuManagementList.length - activeCount;
+
+  if (!filtered.length) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8">
+          Tidak ada data menu yang sesuai.
+        </td>
+      </tr>
+    `;
+
+    return;
+
+  }
+
+  tbody.innerHTML = filtered.map(menu => {
+
+    const active = isMenuManagementActive(menu.active);
+
+    return `
+
+      <tr>
+
+        <td>
+          ${escapeHtml(menu.sku || "-")}
+        </td>
+
+        <td>
+          <b>${escapeHtml(menu.name || "-")}</b>
+        </td>
+
+        <td>
+          ${escapeHtml(menu.type || "-")}
+        </td>
+
+        <td>
+          ${formatRupiah(menu.price)}
+        </td>
+
+        <td>
+          ${formatRupiah(menu.cost)}
+        </td>
+
+        <td>
+          ${escapeHtml(menu.station || "-")}
+        </td>
+
+        <td>
+          <span class="supplier-status ${active ? "active" : "inactive"}">
+            ${active ? "Aktif" : "Nonaktif"}
+          </span>
+        </td>
+
+        <td>
+
+          <div class="user-actions">
+
+            <button
+              class="btn small"
+              data-action="edit"
+              data-id="${escapeHtml(menu.menu_id)}">
+              Edit
+            </button>
+
+            <button
+              class="btn small ${active ? "" : "success"}"
+              data-action="toggle"
+              data-id="${escapeHtml(menu.menu_id)}">
+              ${active ? "Nonaktifkan" : "Aktifkan"}
+            </button>
+
+            <button
+              class="btn small danger"
+              data-action="delete"
+              data-id="${escapeHtml(menu.menu_id)}">
+              Arsipkan
+            </button>
+
+          </div>
+
+        </td>
+
+      </tr>
+
+    `;
+
+  }).join("");
+
+}
+
+
+// ----------------------------------------
+// FORM TAMBAH / EDIT MENU
+// ----------------------------------------
+
+function showMenuManagementEditor(menu = null) {
+
+  menuManagementEditor = menu;
+
+  const editing = !!menu;
+
+  const categoryOptions = menuManagementCategories.map(category => {
+
+    const selected =
+      String(category.category_id) === String(menu?.category_id || "")
+        ? "selected"
+        : "";
+
+    return `
+      <option
+        value="${escapeHtml(category.category_id)}"
+        ${selected}>
+        ${escapeHtml(category.name)}
+      </option>
+    `;
+
+  }).join("");
+
+  $("menuManagementEditor").innerHTML = `
+
+    <div class="user-editor">
+
+      <h3>
+        ${editing ? "Edit Menu" : "Tambah Menu Baru"}
+      </h3>
+
+      <form id="menuManagementForm">
+
+        <div class="supplier-form-grid">
+
+          <div>
+            <label>SKU / Kode Menu</label>
+
+            <input
+              id="managementMenuSku"
+              value="${escapeHtml(menu?.sku || "")}"
+              placeholder="Contoh: MKN001"
+            >
+          </div>
+
+          <div>
+            <label>Nama Menu *</label>
+
+            <input
+              id="managementMenuName"
+              required
+              value="${escapeHtml(menu?.name || "")}"
+              placeholder="Nama menu"
+            >
+          </div>
+
+          <div>
+            <label>Tipe Menu *</label>
+
+            <select id="managementMenuType" required>
+
+              <option value="">Pilih Tipe</option>
+
+              <option value="Makanan"
+                ${menu?.type === "Makanan" ? "selected" : ""}>
+                Makanan
+              </option>
+
+              <option value="Minuman"
+                ${menu?.type === "Minuman" ? "selected" : ""}>
+                Minuman
+              </option>
+
+              <option value="Paket"
+                ${menu?.type === "Paket" ? "selected" : ""}>
+                Paket
+              </option>
+
+            </select>
+          </div>
+
+          <div>
+            <label>Kategori</label>
+
+            <select id="managementMenuCategory">
+
+              <option value="">Tanpa Kategori</option>
+
+              ${categoryOptions}
+
+            </select>
+          </div>
+
+          <div>
+            <label>Harga Jual *</label>
+
+            <input
+              type="number"
+              id="managementMenuPrice"
+              min="0"
+              step="1"
+              required
+              value="${escapeHtml(menu?.price ?? "0")}"
+            >
+          </div>
+
+          <div>
+            <label>Harga Modal</label>
+
+            <input
+              type="number"
+              id="managementMenuCost"
+              min="0"
+              step="1"
+              value="${escapeHtml(menu?.cost ?? "0")}"
+            >
+          </div>
+
+          <div>
+            <label>Stasiun</label>
+
+            <select id="managementMenuStation">
+
+              <option value="KITCHEN"
+                ${menu?.station === "KITCHEN" ? "selected" : ""}>
+                KITCHEN
+              </option>
+
+              <option value="BAR"
+                ${menu?.station === "BAR" ? "selected" : ""}>
+                BAR
+              </option>
+
+              <option value="BOTH"
+                ${menu?.station === "BOTH" ? "selected" : ""}>
+                BOTH
+              </option>
+
+            </select>
+          </div>
+
+          <div>
+            <label>Pelacakan Stok</label>
+
+            <select id="managementMenuStockTracking">
+
+              <option value="false"
+                ${!menu?.stock_tracking || String(menu?.stock_tracking) === "false" ? "selected" : ""}>
+                Tidak
+              </option>
+
+              <option value="true"
+                ${menu?.stock_tracking === true || String(menu?.stock_tracking) === "true" ? "selected" : ""}>
+                Ya
+              </option>
+
+            </select>
+          </div>
+
+          <div class="supplier-full">
+            <label>URL Gambar Menu</label>
+
+            <input
+              type="url"
+              id="managementMenuImage"
+              value="${escapeHtml(menu?.image_url || "")}"
+              placeholder="https://..."
+            >
+          </div>
+
+          <div class="supplier-full">
+            <label>Deskripsi</label>
+
+            <textarea
+              id="managementMenuDescription"
+              rows="3"
+              placeholder="Deskripsi menu..."
+            >${escapeHtml(menu?.description || "")}</textarea>
+          </div>
+
+        </div>
+
+        <div class="user-form-actions">
+
+          <button type="submit" class="btn primary">
+            Simpan Menu
+          </button>
+
+          <button
+            type="button"
+            class="btn"
+            id="cancelManagementMenuBtn">
+            Batal
+          </button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  `;
+
+  $("menuManagementForm").onsubmit = saveMenuManagement;
+
+  $("cancelManagementMenuBtn").onclick = function() {
+
+    menuManagementEditor = null;
+
+    $("menuManagementEditor").innerHTML = "";
+
+  };
+
+}
+
+
+// ----------------------------------------
+// SIMPAN MENU
+// ----------------------------------------
+
+async function saveMenuManagement(event) {
+
+  event.preventDefault();
+
+  const data = {
+
+    menu_id: menuManagementEditor?.menu_id || "",
+
+    sku: $("managementMenuSku").value.trim(),
+
+    name: $("managementMenuName").value.trim(),
+
+    type: $("managementMenuType").value,
+
+    category_id: $("managementMenuCategory").value,
+
+    price: Number($("managementMenuPrice").value),
+
+    cost: Number($("managementMenuCost").value || 0),
+
+    station: $("managementMenuStation").value,
+
+    stock_tracking:
+      $("managementMenuStockTracking").value === "true",
+
+    image_url: $("managementMenuImage").value.trim(),
+
+    description: $("managementMenuDescription").value.trim()
+
+  };
+
+  try {
+
+    if (menuManagementEditor) {
+
+      await api("updateMenu", { data });
+
+      showMenuManagementMessage(
+        "Menu berhasil diperbarui.",
+        "success"
+      );
+
+    } else {
+
+      await api("createMenu", { data });
+
+      showMenuManagementMessage(
+        "Menu berhasil ditambahkan.",
+        "success"
+      );
+
+    }
+
+    menuManagementEditor = null;
+
+    $("menuManagementEditor").innerHTML = "";
+
+    await loadMenuManagement();
+
+  } catch (err) {
+
+    showMenuManagementMessage(
+      err.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// ----------------------------------------
+// AKSI EDIT, AKTIF/NONAKTIF, ARSIP
+// ----------------------------------------
+
+async function handleMenuManagementAction(event) {
+
+  const button = event.target.closest("[data-action]");
+
+  if (!button) return;
+
+  const action = button.dataset.action;
+
+  const menuId = button.dataset.id;
+
+  const menu = menuManagementList.find(item =>
+    String(item.menu_id) === String(menuId)
+  );
+
+  if (!menu) return;
+
+  try {
+
+    if (action === "edit") {
+
+      showMenuManagementEditor(menu);
+
+      return;
+
+    }
+
+    if (action === "toggle") {
+
+      const active = isMenuManagementActive(menu.active);
+
+      const confirmation = confirm(
+        active
+          ? "Nonaktifkan menu " + menu.name + "?"
+          : "Aktifkan menu " + menu.name + "?"
+      );
+
+      if (!confirmation) return;
+
+      await api("setMenuActive", {
+        data: {
+          menu_id: menuId,
+          active: !active
+        }
+      });
+
+      showMenuManagementMessage(
+        "Status menu berhasil diperbarui.",
+        "success"
+      );
+
+    }
+
+    if (action === "delete") {
+
+      const confirmation = confirm(
+        "Arsipkan menu " + menu.name + "?\n\n" +
+        "Menu tidak akan dihapus permanen."
+      );
+
+      if (!confirmation) return;
+
+      await api("deleteMenu", {
+        data: {
+          menu_id: menuId
+        }
+      });
+
+      showMenuManagementMessage(
+        "Menu berhasil diarsipkan.",
+        "success"
+      );
+
+    }
+
+    await loadMenuManagement();
+
+  } catch (err) {
+
+    showMenuManagementMessage(
+      err.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// ----------------------------------------
+// PESAN DATA MENU
+// ----------------------------------------
+
+function showMenuManagementMessage(message, type = "success") {
+
+  const target = $("menuManagementMessage");
 
   if (!target) return;
 
