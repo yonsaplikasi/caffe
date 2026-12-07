@@ -17,6 +17,13 @@ let userEditor = null;
 let customerList = [];
 let customerEditor = null;
 let customerFilter = "ALL";
+// ======================================
+// DATA KARYAWAN
+// ======================================
+
+let employeeList = [];
+let employeeEditor = null;
+let employeeFilter = "ALL";
 
 let roleAccessRows = [];
 let selectedAccessRole = "ORDER";
@@ -525,7 +532,15 @@ function renderPage(name) {
     renderSupplierManagement();
 
   }
+// ======================================
+// DATA KARYAWAN
+// ======================================
 
+else if (name === "Data Karyawan") {
+
+  renderEmployeeManagement();
+
+}
 
   // ======================================
   // PENGATURAN PENGGUNA
@@ -3870,6 +3885,738 @@ function showSupplierMessage(message, isError = false) {
     <div class="${isError ? "error-message" : "success-message"}">
       ${escapeHtml(message)}
     </div>
+  `;
+
+}
+
+
+// ======================================
+// DATA KARYAWAN
+// ======================================
+
+// --------------------------------------
+// HALAMAN DATA KARYAWAN
+// --------------------------------------
+
+async function renderEmployeeManagement() {
+
+  employeeEditor = null;
+  employeeFilter = "ALL";
+
+  $("content").innerHTML = `
+
+    <div class="panel">
+
+      <h3>Data Karyawan</h3>
+
+      <p class="muted">
+        Mengelola informasi dan status kepegawaian.
+      </p>
+
+      <div id="employeeMessage"></div>
+
+      <div class="user-stats">
+
+        <div class="stat">
+          <small>Total Karyawan</small>
+          <strong id="totalEmployees">0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Karyawan Aktif</small>
+          <strong id="activeEmployees">0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Karyawan Tidak Aktif</small>
+          <strong id="inactiveEmployees">0</strong>
+        </div>
+
+      </div>
+
+      <div class="user-toolbar">
+
+        <h3>Daftar Karyawan</h3>
+
+        <button
+          class="btn primary"
+          id="addEmployeeBtn">
+          + Tambah Karyawan
+        </button>
+
+      </div>
+
+      <div id="employeeEditor"></div>
+
+      <div class="customer-toolbar">
+
+        <input
+          type="search"
+          id="employeeSearch"
+          placeholder="Cari kode, nama, jabatan, atau telepon..."
+        >
+
+        <select id="employeeFilter">
+
+          <option value="ALL">Semua Karyawan</option>
+          <option value="ACTIVE">Aktif</option>
+          <option value="INACTIVE">Tidak Aktif</option>
+
+        </select>
+
+      </div>
+
+      <div class="table-wrap">
+
+        <table class="user-table">
+
+          <thead>
+            <tr>
+              <th>Kode</th>
+              <th>Nama Karyawan</th>
+              <th>Jabatan</th>
+              <th>Telepon</th>
+              <th>Status Kerja</th>
+              <th>Tanggal Bergabung</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+
+          <tbody id="employeeTableBody">
+
+            <tr>
+              <td colspan="8">
+                Memuat data karyawan...
+              </td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </div>
+
+  `;
+
+  $("addEmployeeBtn").onclick = function() {
+    showEmployeeEditor();
+  };
+
+  $("employeeSearch").addEventListener("input", function() {
+    renderEmployeeTable();
+  });
+
+  $("employeeFilter").addEventListener("change", function(event) {
+    employeeFilter = event.target.value;
+    renderEmployeeTable();
+  });
+
+  $("employeeTableBody").addEventListener(
+    "click",
+    handleEmployeeAction
+  );
+
+  await loadEmployees();
+
+}
+
+// --------------------------------------
+// MENGAMBIL DATA KARYAWAN
+// --------------------------------------
+
+async function loadEmployees() {
+
+  const tbody = $("employeeTableBody");
+
+  try {
+
+    const result = await api("getEmployees");
+
+    employeeList = Array.isArray(result)
+      ? result
+      : (result?.employees || []);
+
+    renderEmployeeTable();
+
+  } catch (err) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8">
+          ${escapeHtml(err.message)}
+        </td>
+      </tr>
+    `;
+
+  }
+
+}
+
+// --------------------------------------
+// STATUS KARYAWAN
+// --------------------------------------
+
+function isEmployeeActive(value) {
+
+  return value === true ||
+    String(value).toLowerCase() === "true" ||
+    String(value) === "1";
+
+}
+
+function getEmploymentStatusLabel(status) {
+
+  const labels = {
+    PERMANENT: "Tetap",
+    CONTRACT: "Kontrak",
+    DAILY: "Harian"
+  };
+
+  return labels[String(status || "").toUpperCase()] || "-";
+
+}
+
+// --------------------------------------
+// FORMAT TANGGAL
+// --------------------------------------
+
+function formatEmployeeDate(value) {
+
+  if (!value) return "-";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return escapeHtml(value);
+  }
+
+  return date.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
+
+}
+
+function formatEmployeeDateInput(value) {
+
+  if (!value) return "";
+
+  let date;
+
+  if (value instanceof Date) {
+    date = value;
+  } else {
+    date = new Date(value);
+  }
+
+  if (Number.isNaN(date.getTime())) {
+
+    const text = String(value);
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      return text;
+    }
+
+    return "";
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+
+}
+
+// --------------------------------------
+// MENAMPILKAN TABEL KARYAWAN
+// --------------------------------------
+
+function renderEmployeeTable() {
+
+  const tbody = $("employeeTableBody");
+
+  if (!tbody) return;
+
+  const search = $("employeeSearch")
+    .value
+    .trim()
+    .toLowerCase();
+
+  const filtered = employeeList.filter(employee => {
+
+    const searchable = [
+      employee.employee_code,
+      employee.full_name,
+      employee.position,
+      employee.phone,
+      employee.email
+    ].join(" ").toLowerCase();
+
+    const matchSearch = searchable.includes(search);
+
+    const active = isEmployeeActive(employee.active);
+
+    let matchFilter = true;
+
+    if (employeeFilter === "ACTIVE") {
+      matchFilter = active;
+    }
+
+    if (employeeFilter === "INACTIVE") {
+      matchFilter = !active;
+    }
+
+    return matchSearch && matchFilter;
+
+  });
+
+  const activeCount = employeeList.filter(employee =>
+    isEmployeeActive(employee.active)
+  ).length;
+
+  $("totalEmployees").textContent = employeeList.length;
+
+  $("activeEmployees").textContent = activeCount;
+
+  $("inactiveEmployees").textContent =
+    employeeList.length - activeCount;
+
+  if (!filtered.length) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8">
+          Tidak ada data karyawan yang sesuai.
+        </td>
+      </tr>
+    `;
+
+    return;
+
+  }
+
+  tbody.innerHTML = filtered.map(employee => {
+
+    const active = isEmployeeActive(employee.active);
+
+    return `
+
+      <tr>
+
+        <td>
+          <b>${escapeHtml(employee.employee_code || "-")}</b>
+        </td>
+
+        <td>
+          ${escapeHtml(employee.full_name || "-")}
+        </td>
+
+        <td>
+          ${escapeHtml(employee.position || "-")}
+        </td>
+
+        <td>
+          ${escapeHtml(employee.phone || "-")}
+        </td>
+
+        <td>
+          ${getEmploymentStatusLabel(employee.employment_status)}
+        </td>
+
+        <td>
+          ${formatEmployeeDate(employee.join_date)}
+        </td>
+
+        <td>
+          <span class="supplier-status ${active ? "active" : "inactive"}">
+            ${active ? "Aktif" : "Tidak Aktif"}
+          </span>
+        </td>
+
+        <td>
+
+          <div class="user-actions">
+
+            <button
+              class="btn small"
+              data-action="edit"
+              data-id="${escapeHtml(employee.employee_id)}">
+              Edit
+            </button>
+
+            <button
+              class="btn small"
+              data-action="toggle"
+              data-id="${escapeHtml(employee.employee_id)}">
+              ${active ? "Nonaktifkan" : "Aktifkan"}
+            </button>
+
+            <button
+              class="btn small danger"
+              data-action="delete"
+              data-id="${escapeHtml(employee.employee_id)}">
+              Hapus
+            </button>
+
+          </div>
+
+        </td>
+
+      </tr>
+
+    `;
+
+  }).join("");
+
+}
+
+// --------------------------------------
+// FORM TAMBAH / EDIT KARYAWAN
+// --------------------------------------
+
+function showEmployeeEditor(employee = null) {
+
+  employeeEditor = employee;
+
+  const editor = $("employeeEditor");
+
+  const joinDate = formatEmployeeDateInput(
+    employee?.join_date
+  );
+
+  editor.innerHTML = `
+
+    <div class="user-editor">
+
+      <h3>
+        ${employee ? "Edit Data Karyawan" : "Tambah Karyawan Baru"}
+      </h3>
+
+      <form id="employeeForm">
+
+        <div class="supplier-form-grid">
+
+          <div>
+            <label>Nama Lengkap *</label>
+
+            <input
+              type="text"
+              id="employeeName"
+              required
+              value="${escapeHtml(employee?.full_name || "")}"
+              placeholder="Nama lengkap karyawan"
+            >
+          </div>
+
+          <div>
+            <label>Jabatan *</label>
+
+            <input
+              type="text"
+              id="employeePosition"
+              required
+              value="${escapeHtml(employee?.position || "")}"
+              placeholder="Contoh: Barista, Kasir, Koki"
+            >
+          </div>
+
+          <div>
+            <label>Nomor Telepon</label>
+
+            <input
+              type="text"
+              id="employeePhone"
+              value="${escapeHtml(employee?.phone || "")}"
+              placeholder="Nomor telepon"
+            >
+          </div>
+
+          <div>
+            <label>Email</label>
+
+            <input
+              type="email"
+              id="employeeEmail"
+              value="${escapeHtml(employee?.email || "")}"
+              placeholder="Alamat email"
+            >
+          </div>
+
+          <div>
+            <label>Tanggal Bergabung</label>
+
+            <input
+              type="date"
+              id="employeeJoinDate"
+              value="${joinDate}"
+            >
+          </div>
+
+          <div>
+            <label>Status Kepegawaian</label>
+
+            <select id="employeeEmploymentStatus">
+
+              <option value="PERMANENT"
+                ${employee?.employment_status === "PERMANENT" ? "selected" : ""}>
+                Tetap
+              </option>
+
+              <option value="CONTRACT"
+                ${employee?.employment_status === "CONTRACT" ? "selected" : ""}>
+                Kontrak
+              </option>
+
+              <option value="DAILY"
+                ${employee?.employment_status === "DAILY" ? "selected" : ""}>
+                Harian
+              </option>
+
+            </select>
+          </div>
+
+          <div class="supplier-full">
+            <label>Alamat</label>
+
+            <textarea
+              id="employeeAddress"
+              rows="3"
+              placeholder="Alamat lengkap"
+            >${escapeHtml(employee?.address || "")}</textarea>
+          </div>
+
+          <div class="supplier-full">
+            <label>Catatan</label>
+
+            <textarea
+              id="employeeNotes"
+              rows="3"
+              placeholder="Catatan tambahan"
+            >${escapeHtml(employee?.notes || "")}</textarea>
+          </div>
+
+        </div>
+
+        <div class="user-form-actions">
+
+          <button
+            type="submit"
+            class="btn primary">
+            Simpan
+          </button>
+
+          <button
+            type="button"
+            class="btn"
+            id="cancelEmployeeBtn">
+            Batal
+          </button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  `;
+
+  $("employeeForm").onsubmit = saveEmployee;
+
+  $("cancelEmployeeBtn").onclick = function() {
+
+    employeeEditor = null;
+
+    $("employeeEditor").innerHTML = "";
+
+  };
+
+}
+
+// --------------------------------------
+// SIMPAN KARYAWAN
+// --------------------------------------
+
+async function saveEmployee(event) {
+
+  event.preventDefault();
+
+  const data = {
+
+    employee_id: employeeEditor?.employee_id || "",
+
+    full_name: $("employeeName").value.trim(),
+
+    position: $("employeePosition").value.trim(),
+
+    phone: $("employeePhone").value.trim(),
+
+    email: $("employeeEmail").value.trim(),
+
+    address: $("employeeAddress").value.trim(),
+
+    join_date: $("employeeJoinDate").value,
+
+    employment_status: $("employeeEmploymentStatus").value,
+
+    notes: $("employeeNotes").value.trim()
+
+  };
+
+  try {
+
+    if (employeeEditor) {
+
+      await api("updateEmployee", {
+        data: data
+      });
+
+      showEmployeeMessage(
+        "Data karyawan berhasil diperbarui.",
+        "success"
+      );
+
+    } else {
+
+      await api("createEmployee", {
+        data: data
+      });
+
+      showEmployeeMessage(
+        "Karyawan berhasil ditambahkan.",
+        "success"
+      );
+
+    }
+
+    employeeEditor = null;
+
+    $("employeeEditor").innerHTML = "";
+
+    await loadEmployees();
+
+  } catch (err) {
+
+    showEmployeeMessage(
+      err.message,
+      "error"
+    );
+
+  }
+
+}
+
+// --------------------------------------
+// AKSI EDIT, HAPUS, AKTIF/NONAKTIF
+// --------------------------------------
+
+async function handleEmployeeAction(event) {
+
+  const button = event.target.closest("[data-action]");
+
+  if (!button) return;
+
+  const action = button.dataset.action;
+  const employeeId = button.dataset.id;
+
+  const employee = employeeList.find(item =>
+    String(item.employee_id) === String(employeeId)
+  );
+
+  if (!employee) return;
+
+  try {
+
+    if (action === "edit") {
+
+      showEmployeeEditor(employee);
+
+      return;
+
+    }
+
+    if (action === "delete") {
+
+      const confirmation = confirm(
+        "Hapus data karyawan " +
+        employee.full_name +
+        "?"
+      );
+
+      if (!confirmation) return;
+
+      await api("deleteEmployee", {
+        data: {
+          employee_id: employeeId
+        }
+      });
+
+      employeeEditor = null;
+
+      $("employeeEditor").innerHTML = "";
+
+      showEmployeeMessage(
+        "Data karyawan berhasil dihapus.",
+        "success"
+      );
+
+      await loadEmployees();
+
+      return;
+
+    }
+
+    if (action === "toggle") {
+
+      const active = isEmployeeActive(employee.active);
+
+      await api("setEmployeeActive", {
+        data: {
+          employee_id: employeeId,
+          active: !active
+        }
+      });
+
+      showEmployeeMessage(
+        "Status karyawan berhasil diperbarui.",
+        "success"
+      );
+
+      await loadEmployees();
+
+    }
+
+  } catch (err) {
+
+    showEmployeeMessage(
+      err.message,
+      "error"
+    );
+
+  }
+
+}
+
+// --------------------------------------
+// PESAN DATA KARYAWAN
+// --------------------------------------
+
+function showEmployeeMessage(message, type = "success") {
+
+  const target = $("employeeMessage");
+
+  if (!target) return;
+
+  target.innerHTML = `
+
+    <div class="user-message ${type}">
+      ${escapeHtml(message)}
+    </div>
+
   `;
 
 }
