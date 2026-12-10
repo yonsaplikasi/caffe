@@ -533,6 +533,12 @@ function renderPage(name) {
     renderSupplierManagement();
 
   }
+
+    else if (name === "Pembelian") {
+
+  renderPurchaseManagement();
+
+}
 // ======================================
 // DATA KARYAWAN
 // ======================================
@@ -6030,5 +6036,776 @@ function showCategoryManagementMessage(message, type = "success") {
     </div>
 
   `;
+
+}
+
+  
+// ==========================================
+// PEMBELIAN - FRONTEND
+// ==========================================
+
+let purchaseData = {
+  suppliers: [],
+  items: [],
+  purchases: [],
+  details: [],
+  receipts: [],
+  receiptDetails: []
+};
+
+// TAMPILKAN MODUL PEMBELIAN
+async function renderPurchaseManagement() {
+
+  $("content").innerHTML = `
+    <div class="panel">
+
+      <div class="user-toolbar">
+        <h3>Manajemen Pembelian</h3>
+
+        <button class="btn primary" id="addPurchaseBtn">
+          + Pembelian Baru
+        </button>
+      </div>
+
+      <div id="purchaseMessage"></div>
+      <div id="purchaseEditor"></div>
+
+      <div class="user-stats" id="purchaseStats"></div>
+
+      <div class="table-wrap" id="purchaseTable">
+        Memuat data pembelian...
+      </div>
+
+    </div>
+  `;
+
+  $("addPurchaseBtn").onclick = showPurchaseEditor;
+
+  await loadPurchaseData();
+}
+
+// MUAT DATA PEMBELIAN
+async function loadPurchaseData() {
+
+  try {
+
+    purchaseData = await api("getPurchaseData");
+
+    purchaseData.suppliers = purchaseData.suppliers || [];
+    purchaseData.items = purchaseData.items || [];
+    purchaseData.purchases = purchaseData.purchases || [];
+    purchaseData.details = purchaseData.details || [];
+    purchaseData.receipts = purchaseData.receipts || [];
+    purchaseData.receiptDetails = purchaseData.receiptDetails || [];
+
+    renderPurchaseTable();
+
+  } catch (error) {
+
+    $("purchaseTable").innerHTML = `
+      <div class="empty-state">
+        Gagal memuat pembelian:
+        ${escapeHtml(error.message)}
+      </div>
+    `;
+
+  }
+
+}
+
+// STATUS PEMBELIAN
+function purchaseStatusLabel(status) {
+
+  const labels = {
+    DRAFT: "Belum Diterima",
+    PARTIAL: "Diterima Sebagian",
+    RECEIVED: "Sudah Diterima",
+    CANCELLED: "Dibatalkan"
+  };
+
+  return labels[status] || status;
+
+}
+
+// HITUNG JUMLAH DITERIMA
+function getPurchaseReceivedQty(detailId) {
+
+  return purchaseData.receiptDetails
+    .filter(x =>
+      String(x.purchase_detail_id) === String(detailId)
+    )
+    .reduce((total, x) => total + Number(x.qty || 0), 0);
+
+}
+
+// TABEL PEMBELIAN
+function renderPurchaseTable() {
+
+  const purchases = purchaseData.purchases || [];
+
+  const draft = purchases.filter(x => x.status === "DRAFT").length;
+  const partial = purchases.filter(x => x.status === "PARTIAL").length;
+  const received = purchases.filter(x => x.status === "RECEIVED").length;
+
+  $("purchaseStats").innerHTML = `
+    <div class="stat">
+      <small>Total Pembelian</small>
+      <strong>${purchases.length}</strong>
+    </div>
+
+    <div class="stat">
+      <small>Belum Diterima</small>
+      <strong>${draft}</strong>
+    </div>
+
+    <div class="stat">
+      <small>Diterima Sebagian</small>
+      <strong>${partial}</strong>
+    </div>
+
+    <div class="stat">
+      <small>Selesai Diterima</small>
+      <strong>${received}</strong>
+    </div>
+  `;
+
+  if (!purchases.length) {
+
+    $("purchaseTable").innerHTML = `
+      <div class="empty-state">
+        Belum ada transaksi pembelian.
+      </div>
+    `;
+
+    return;
+
+  }
+
+  const sorted = [...purchases].reverse();
+
+  $("purchaseTable").innerHTML = `
+    <table class="user-table">
+
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Supplier</th>
+          <th>No. Faktur</th>
+          <th>Total</th>
+          <th>Status</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+
+      <tbody>
+
+        ${sorted.map(p => {
+
+          const supplier = purchaseData.suppliers.find(
+            s => String(s.supplier_id) === String(p.supplier_id)
+          );
+
+          const canReceive = ["DRAFT", "PARTIAL"].includes(p.status);
+
+          return `
+            <tr>
+
+              <td>
+                ${escapeHtml(
+                  p.date
+                    ? new Date(p.date).toLocaleDateString("id-ID")
+                    : "-"
+                )}
+              </td>
+
+              <td>
+                ${escapeHtml(supplier?.name || "-")}
+              </td>
+
+              <td>
+                ${escapeHtml(p.invoice_no || "-")}
+              </td>
+
+              <td>
+                ${formatRupiah(p.total)}
+              </td>
+
+              <td>
+                ${escapeHtml(purchaseStatusLabel(p.status))}
+              </td>
+
+              <td class="user-actions">
+
+                <button class="btn"
+                  onclick="showPurchaseDetail('${escapeHtml(p.purchase_id)}')">
+                  Detail
+                </button>
+
+                ${canReceive ? `
+                  <button class="btn primary"
+                    onclick="showPurchaseReceive('${escapeHtml(p.purchase_id)}')">
+                    Terima Barang
+                  </button>
+
+                  <button class="btn danger"
+                    onclick="cancelPurchaseAction('${escapeHtml(p.purchase_id)}')">
+                    Batalkan
+                  </button>
+                ` : ""}
+
+              </td>
+
+            </tr>
+          `;
+
+        }).join("")}
+
+      </tbody>
+
+    </table>
+  `;
+
+}
+
+// FORM PEMBELIAN BARU
+function showPurchaseEditor() {
+
+  if (!purchaseData.suppliers.length) {
+    showPurchaseMessage("Belum ada supplier aktif.", "error");
+    return;
+  }
+
+  if (!purchaseData.items.length) {
+    showPurchaseMessage("Belum ada barang persediaan aktif.", "error");
+    return;
+  }
+
+  $("purchaseEditor").innerHTML = `
+
+    <div class="panel">
+
+      <h3>Pesanan Pembelian Baru</h3>
+
+      <form id="purchaseForm">
+
+        <div class="supplier-form-grid">
+
+          <div>
+            <label>Tanggal Pembelian</label>
+            <input type="date"
+              name="date"
+              value="${new Date().toISOString().slice(0,10)}"
+              required>
+          </div>
+
+          <div>
+            <label>Supplier</label>
+            <select name="supplier_id" required>
+              <option value="">Pilih Supplier</option>
+
+              ${purchaseData.suppliers.map(s => `
+                <option value="${escapeHtml(s.supplier_id)}">
+                  ${escapeHtml(s.name)}
+                </option>
+              `).join("")}
+
+            </select>
+          </div>
+
+          <div>
+            <label>No. Faktur / Referensi</label>
+            <input name="invoice_no"
+              placeholder="Nomor faktur">
+          </div>
+
+          <div>
+            <label>Diskon (Rp)</label>
+            <input type="number"
+              name="discount"
+              min="0"
+              value="0">
+          </div>
+
+          <div>
+            <label>Pajak (Rp)</label>
+            <input type="number"
+              name="tax"
+              min="0"
+              value="0">
+          </div>
+
+        </div>
+
+        <h3>Barang yang Dipesan</h3>
+
+        <div id="purchaseItems"></div>
+
+        <button type="button"
+          class="btn"
+          id="addPurchaseItemBtn">
+          + Tambah Barang
+        </button>
+
+        <div id="purchaseTotal"
+          style="margin-top:15px;font-weight:bold">
+          Subtotal: Rp 0
+        </div>
+
+        <div style="margin-top:18px">
+
+          <button class="btn primary" type="submit">
+            Simpan Pesanan
+          </button>
+
+          <button class="btn" type="button"
+            id="closePurchaseEditorBtn">
+            Tutup
+          </button>
+
+        </div>
+
+        <p class="muted">
+          Menyimpan pesanan tidak akan menambah stok.
+          Stok bertambah hanya setelah barang diterima.
+        </p>
+
+      </form>
+
+    </div>
+
+  `;
+
+  $("addPurchaseItemBtn").onclick = addPurchaseItemRow;
+  $("closePurchaseEditorBtn").onclick = () => {
+    $("purchaseEditor").innerHTML = "";
+  };
+
+  addPurchaseItemRow();
+
+  $("purchaseForm").addEventListener("submit", savePurchase);
+}
+
+// TAMBAH BARIS BARANG
+function addPurchaseItemRow() {
+
+  const container = $("purchaseItems");
+
+  const row = document.createElement("div");
+
+  row.className = "purchase-item-row";
+  row.style.cssText =
+    "display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;margin:10px 0;align-items:center";
+
+  row.innerHTML = `
+
+    <select class="purchase-item-id" required>
+      <option value="">Pilih Barang</option>
+
+      ${purchaseData.items.map(item => `
+        <option value="${escapeHtml(item.item_id)}">
+          ${escapeHtml(item.name)} (${escapeHtml(item.unit || "")})
+        </option>
+      `).join("")}
+
+    </select>
+
+    <input class="purchase-item-qty"
+      type="number"
+      min="0.001"
+      step="any"
+      placeholder="Jumlah"
+      required>
+
+    <input class="purchase-item-cost"
+      type="number"
+      min="0"
+      step="any"
+      placeholder="Harga satuan"
+      required>
+
+    <button type="button" class="btn danger">
+      Hapus
+    </button>
+
+  `;
+
+  row.querySelector("button").onclick = function() {
+    row.remove();
+    calculatePurchaseTotal();
+  };
+
+  row.querySelectorAll("input,select").forEach(input => {
+    input.addEventListener("input", calculatePurchaseTotal);
+    input.addEventListener("change", calculatePurchaseTotal);
+  });
+
+  container.appendChild(row);
+
+}
+
+// HITUNG TOTAL FORM
+function calculatePurchaseTotal() {
+
+  const rows = document.querySelectorAll(".purchase-item-row");
+
+  let subtotal = 0;
+
+  rows.forEach(row => {
+
+    const qty = Number(row.querySelector(".purchase-item-qty").value || 0);
+    const cost = Number(row.querySelector(".purchase-item-cost").value || 0);
+
+    subtotal += qty * cost;
+
+  });
+
+  const discount = Number(
+    document.querySelector('[name="discount"]')?.value || 0
+  );
+
+  const tax = Number(
+    document.querySelector('[name="tax"]')?.value || 0
+  );
+
+  $("purchaseTotal").textContent =
+    "Total: " + formatRupiah(subtotal - discount + tax);
+
+}
+
+// SIMPAN PESANAN
+async function savePurchase(event) {
+
+  event.preventDefault();
+
+  const form = event.target;
+
+  const rows = [...document.querySelectorAll(".purchase-item-row")];
+
+  const items = rows.map(row => ({
+    item_id: row.querySelector(".purchase-item-id").value,
+    qty: Number(row.querySelector(".purchase-item-qty").value),
+    unit_cost: Number(row.querySelector(".purchase-item-cost").value)
+  }));
+
+  if (!items.length || items.some(x =>
+    !x.item_id || !Number.isFinite(x.qty) || x.qty <= 0 ||
+    !Number.isFinite(x.unit_cost) || x.unit_cost < 0
+  )) {
+    showPurchaseMessage("Periksa kembali barang, jumlah, dan harga.", "error");
+    return;
+  }
+
+  const data = {
+    date: form.date.value,
+    supplier_id: form.supplier_id.value,
+    invoice_no: form.invoice_no.value,
+    discount: Number(form.discount.value || 0),
+    tax: Number(form.tax.value || 0),
+    items: items
+  };
+
+  try {
+
+    const result = await api("createPurchase", { data: data });
+
+    $("purchaseEditor").innerHTML = "";
+
+    showPurchaseMessage(result.message, "success");
+
+    await loadPurchaseData();
+
+  } catch (error) {
+
+    showPurchaseMessage(error.message, "error");
+
+  }
+
+}
+
+// DETAIL PEMBELIAN
+function showPurchaseDetail(purchaseId) {
+
+  const purchase = purchaseData.purchases.find(
+    x => String(x.purchase_id) === String(purchaseId)
+  );
+
+  if (!purchase) return;
+
+  const details = purchaseData.details.filter(
+    x => String(x.purchase_id) === String(purchaseId)
+  );
+
+  const supplier = purchaseData.suppliers.find(
+    x => String(x.supplier_id) === String(purchase.supplier_id)
+  );
+
+  $("purchaseEditor").innerHTML = `
+
+    <div class="panel">
+
+      <h3>Detail Pembelian</h3>
+
+      <p>Supplier: <b>${escapeHtml(supplier?.name || "-")}</b></p>
+      <p>Nomor faktur: ${escapeHtml(purchase.invoice_no || "-")}</p>
+      <p>Status: <b>${escapeHtml(purchaseStatusLabel(purchase.status))}</b></p>
+      <p>Total: <b>${formatRupiah(purchase.total)}</b></p>
+
+      <div class="table-wrap">
+
+        <table class="user-table">
+
+          <thead>
+            <tr>
+              <th>Barang</th>
+              <th>Pesanan</th>
+              <th>Diterima</th>
+              <th>Sisa</th>
+              <th>Harga</th>
+            </tr>
+          </thead>
+
+          <tbody>
+
+            ${details.map(d => {
+
+              const item = purchaseData.items.find(
+                x => String(x.item_id) === String(d.item_id)
+              );
+
+              const received = getPurchaseReceivedQty(d.purchase_detail_id);
+              const remaining = Math.max(0, Number(d.qty) - received);
+
+              return `
+                <tr>
+                  <td>${escapeHtml(item?.name || d.item_id)}</td>
+                  <td>${d.qty}</td>
+                  <td>${received}</td>
+                  <td>${remaining}</td>
+                  <td>${formatRupiah(d.unit_cost)}</td>
+                </tr>
+              `;
+
+            }).join("")}
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+      <button class="btn" onclick="closePurchaseEditor()">
+        Tutup
+      </button>
+
+    </div>
+
+  `;
+
+}
+
+// FORM PENERIMAAN BARANG
+function showPurchaseReceive(purchaseId) {
+
+  const purchase = purchaseData.purchases.find(
+    x => String(x.purchase_id) === String(purchaseId)
+  );
+
+  if (!purchase) return;
+
+  const details = purchaseData.details.filter(
+    x => String(x.purchase_id) === String(purchaseId)
+  );
+
+  const pending = details.filter(d =>
+    Number(d.qty) - getPurchaseReceivedQty(d.purchase_detail_id) > 0.0000001
+  );
+
+  if (!pending.length) {
+    showPurchaseMessage("Semua barang sudah diterima.", "error");
+    return;
+  }
+
+  $("purchaseEditor").innerHTML = `
+
+    <div class="panel">
+
+      <h3>Penerimaan Barang</h3>
+
+      <p class="muted">
+        Masukkan jumlah barang yang benar-benar diterima.
+        Barang yang belum datang tidak perlu diisi.
+      </p>
+
+      <form id="purchaseReceiveForm">
+
+        <div class="table-wrap">
+
+          <table class="user-table">
+
+            <thead>
+              <tr>
+                <th>Barang</th>
+                <th>Pesanan</th>
+                <th>Sudah Diterima</th>
+                <th>Sisa</th>
+                <th>Diterima Sekarang</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              ${pending.map(d => {
+
+                const item = purchaseData.items.find(
+                  x => String(x.item_id) === String(d.item_id)
+                );
+
+                const received = getPurchaseReceivedQty(d.purchase_detail_id);
+                const remaining = Number(d.qty) - received;
+
+                return `
+                  <tr>
+
+                    <td>${escapeHtml(item?.name || d.item_id)}</td>
+
+                    <td>${d.qty}</td>
+
+                    <td>${received}</td>
+
+                    <td>${remaining}</td>
+
+                    <td>
+                      <input
+                        type="number"
+                        class="receive-qty"
+                        data-detail-id="${escapeHtml(d.purchase_detail_id)}"
+                        min="0"
+                        max="${remaining}"
+                        step="any"
+                        value="0"
+                        style="width:110px">
+                    </td>
+
+                  </tr>
+                `;
+
+              }).join("")}
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+        <label>Catatan Penerimaan</label>
+
+        <textarea name="notes"
+          placeholder="Contoh: penerimaan tahap pertama"></textarea>
+
+        <div style="margin-top:15px">
+
+          <button type="submit" class="btn primary">
+            Konfirmasi Penerimaan
+          </button>
+
+          <button type="button" class="btn"
+            onclick="closePurchaseEditor()">
+            Tutup
+          </button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  `;
+
+  $("purchaseReceiveForm").addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const items = [...document.querySelectorAll(".receive-qty")]
+      .filter(input => Number(input.value) > 0)
+      .map(input => ({
+        purchase_detail_id: input.dataset.detailId,
+        qty: Number(input.value)
+      }));
+
+    if (!items.length) {
+      showPurchaseMessage("Masukkan minimal satu jumlah barang diterima.", "error");
+      return;
+    }
+
+    try {
+
+      const result = await api("receivePurchase", {
+        data: {
+          purchase_id: purchaseId,
+          notes: this.notes.value,
+          items: items
+        }
+      });
+
+      $("purchaseEditor").innerHTML = "";
+
+      showPurchaseMessage(result.message, "success");
+
+      await loadPurchaseData();
+
+    } catch (error) {
+
+      showPurchaseMessage(error.message, "error");
+
+    }
+
+  });
+
+}
+
+// BATALKAN PEMBELIAN
+async function cancelPurchaseAction(purchaseId) {
+
+  if (!confirm("Yakin ingin membatalkan pembelian ini?")) {
+    return;
+  }
+
+  try {
+
+    const result = await api("cancelPurchase", {
+      data: { purchase_id: purchaseId }
+    });
+
+    showPurchaseMessage(result.message, "success");
+
+    await loadPurchaseData();
+
+  } catch (error) {
+
+    showPurchaseMessage(error.message, "error");
+
+  }
+
+}
+
+// PESAN MODUL
+function showPurchaseMessage(message, type = "success") {
+
+  const el = $("purchaseMessage");
+
+  if (!el) return;
+
+  el.innerHTML = `
+    <div class="panel">
+      ${escapeHtml(message)}
+    </div>
+  `;
+
+}
+
+// TUTUP EDITOR
+function closePurchaseEditor() {
+
+  $("purchaseEditor").innerHTML = "";
 
 }
