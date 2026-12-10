@@ -539,6 +539,13 @@ function renderPage(name) {
   renderPurchaseManagement();
 
 }
+
+ else if (name === "Stok Barang") {
+
+  renderInventoryManagement();
+
+}     
+      
 // ======================================
 // DATA KARYAWAN
 // ======================================
@@ -6809,3 +6816,762 @@ function closePurchaseEditor() {
   $("purchaseEditor").innerHTML = "";
 
 }
+
+
+// ==========================================
+// STOK BARANG - FRONTEND
+// ==========================================
+
+let inventoryManagementData = {
+  items: [],
+  mutations: []
+};
+
+let inventoryManagementEditor = null;
+
+
+// ------------------------------------------
+// TAMPILKAN MODUL
+// ------------------------------------------
+
+async function renderInventoryManagement() {
+
+  $("content").innerHTML = `
+
+    <div class="panel">
+
+      <h3>Manajemen Stok Barang</h3>
+
+      <p class="muted">
+        Mengelola daftar barang persediaan dan stok awal.
+      </p>
+
+      <div id="inventoryMessage"></div>
+
+      <div class="user-stats">
+
+        <div class="stat">
+          <small>Total Barang</small>
+          <strong id="inventoryTotal">0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Barang Aktif</small>
+          <strong id="inventoryActive">0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Stok Menipis</small>
+          <strong id="inventoryLow">0</strong>
+        </div>
+
+      </div>
+
+      <div class="user-toolbar">
+
+        <h3>Daftar Barang</h3>
+
+        <button
+          class="btn primary"
+          id="addInventoryBtn">
+          + Tambah Barang
+        </button>
+
+      </div>
+
+      <div id="inventoryEditor"></div>
+
+      <div style="margin:15px 0">
+
+        <input
+          type="search"
+          id="inventorySearch"
+          placeholder="Cari SKU atau nama barang..."
+          style="width:100%;max-width:400px">
+
+      </div>
+
+      <div class="table-wrap">
+
+        <table class="user-table">
+
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Nama Barang</th>
+              <th>Satuan</th>
+              <th>Stok</th>
+              <th>Stok Minimum</th>
+              <th>Harga Rata-rata</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+
+          <tbody id="inventoryTableBody">
+
+            <tr>
+              <td colspan="8">
+                Memuat data barang...
+              </td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </div>
+
+  `;
+
+
+  $("addInventoryBtn").onclick = function() {
+    showInventoryEditor();
+  };
+
+
+  $("inventorySearch").addEventListener("input", function() {
+    renderInventoryTable(this.value);
+  });
+
+
+  $("inventoryTableBody").addEventListener(
+    "click",
+    handleInventoryAction
+  );
+
+
+  await loadInventoryManagement();
+
+}
+
+
+// ------------------------------------------
+// AMBIL DATA BARANG
+// ------------------------------------------
+
+async function loadInventoryManagement() {
+
+  const tbody = $("inventoryTableBody");
+
+  try {
+
+    const result = await api("getInventoryManagement");
+
+    inventoryManagementData.items =
+      Array.isArray(result?.items)
+        ? result.items
+        : [];
+
+    inventoryManagementData.mutations =
+      Array.isArray(result?.mutations)
+        ? result.mutations
+        : [];
+
+    renderInventoryStats();
+
+    renderInventoryTable(
+      $("inventorySearch")?.value || ""
+    );
+
+  } catch (error) {
+
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8">
+            Gagal memuat data: ${escapeHtml(error.message)}
+          </td>
+        </tr>
+      `;
+    }
+
+  }
+
+}
+
+
+// ------------------------------------------
+// STATUS BARANG
+// ------------------------------------------
+
+function isInventoryActive(value) {
+
+  return [
+    true,
+    1,
+    "1",
+    "true",
+    "TRUE",
+    "yes",
+    "YES"
+  ].includes(value);
+
+}
+
+
+// ------------------------------------------
+// RINGKASAN STOK
+// ------------------------------------------
+
+function renderInventoryStats() {
+
+  const items = inventoryManagementData.items;
+
+  const activeItems = items.filter(item =>
+    isInventoryActive(item.active)
+  );
+
+  const lowItems = activeItems.filter(item =>
+    Number(item.stock || 0) <= Number(item.min_stock || 0)
+  );
+
+  $("inventoryTotal").textContent = items.length;
+
+  $("inventoryActive").textContent =
+    activeItems.length;
+
+  $("inventoryLow").textContent =
+    lowItems.length;
+
+}
+
+
+// ------------------------------------------
+// TABEL BARANG
+// ------------------------------------------
+
+function renderInventoryTable(keyword = "") {
+
+  const tbody = $("inventoryTableBody");
+
+  if (!tbody) return;
+
+  const search = String(keyword).toLowerCase().trim();
+
+  const items = inventoryManagementData.items.filter(item => {
+
+    const sku = String(item.sku || "").toLowerCase();
+    const name = String(item.name || "").toLowerCase();
+
+    return sku.includes(search) || name.includes(search);
+
+  });
+
+
+  if (!items.length) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8">
+          Belum ada barang yang sesuai.
+        </td>
+      </tr>
+    `;
+
+    return;
+
+  }
+
+
+  tbody.innerHTML = items.map(item => {
+
+    const active = isInventoryActive(item.active);
+
+    const stock = Number(item.stock || 0);
+
+    const minimum = Number(item.min_stock || 0);
+
+    const lowStock = active && stock <= minimum;
+
+    return `
+
+      <tr>
+
+        <td>
+          ${escapeHtml(item.sku || "-")}
+        </td>
+
+        <td>
+          <b>${escapeHtml(item.name || "-")}</b>
+        </td>
+
+        <td>
+          ${escapeHtml(item.unit || "-")}
+        </td>
+
+        <td>
+          ${stock}
+          ${lowStock
+            ? `<span style="color:#c0392b;font-size:12px"> (Menipis)</span>`
+            : ""}
+        </td>
+
+        <td>
+          ${minimum}
+        </td>
+
+        <td>
+          ${formatRupiah(item.avg_cost)}
+        </td>
+
+        <td>
+          ${active ? "Aktif" : "Nonaktif"}
+        </td>
+
+        <td class="user-actions">
+
+          <button
+            class="btn"
+            data-action="edit"
+            data-id="${escapeHtml(item.item_id)}">
+            Edit
+          </button>
+
+          <button
+            class="btn ${active ? "danger" : "primary"}"
+            data-action="toggle"
+            data-id="${escapeHtml(item.item_id)}">
+            ${active ? "Nonaktifkan" : "Aktifkan"}
+          </button>
+
+        </td>
+
+      </tr>
+
+    `;
+
+  }).join("");
+
+}
+
+
+// ------------------------------------------
+// FORM TAMBAH / EDIT BARANG
+// ------------------------------------------
+
+function showInventoryEditor(item = null) {
+
+  inventoryManagementEditor = item;
+
+  const editing = !!item;
+
+  $("inventoryEditor").innerHTML = `
+
+    <div class="panel">
+
+      <h3>
+        ${editing ? "Edit Barang" : "Tambah Barang Baru"}
+      </h3>
+
+      <form id="inventoryForm">
+
+        <div class="supplier-form-grid">
+
+          <div>
+
+            <label>Nama Barang</label>
+
+            <input
+              type="text"
+              id="inventoryName"
+              value="${escapeHtml(item?.name || "")}"
+              placeholder="Contoh: Biji Kopi Arabika"
+              required>
+
+          </div>
+
+
+          <div>
+
+            <label>Satuan</label>
+
+            <select id="inventoryUnit" required>
+
+              <option value="">Pilih Satuan</option>
+
+              ${[
+                "kg",
+                "gram",
+                "liter",
+                "ml",
+                "pcs",
+                "pack",
+                "botol",
+                "dus",
+                "ikat"
+              ].map(unit => `
+                <option
+                  value="${unit}"
+                  ${item?.unit === unit ? "selected" : ""}>
+                  ${unit}
+                </option>
+              `).join("")}
+
+            </select>
+
+          </div>
+
+
+          <div>
+
+            <label>Stok Minimum</label>
+
+            <input
+              type="number"
+              id="inventoryMinStock"
+              min="0"
+              step="any"
+              value="${Number(item?.min_stock || 0)}"
+              required>
+
+          </div>
+
+
+          ${!editing ? `
+
+            <div>
+
+              <label>Stok Awal</label>
+
+              <input
+                type="number"
+                id="inventoryOpeningStock"
+                min="0"
+                step="any"
+                value="0"
+                required>
+
+            </div>
+
+
+            <div>
+
+              <label>Harga Modal per Satuan</label>
+
+              <input
+                type="number"
+                id="inventoryOpeningCost"
+                min="0"
+                step="any"
+                value="0"
+                required>
+
+            </div>
+
+
+            <div class="supplier-full">
+
+              <label>Catatan Stok Awal</label>
+
+              <textarea
+                id="inventoryNotes"
+                rows="2"
+                placeholder="Catatan tambahan (opsional)"></textarea>
+
+            </div>
+
+          ` : ""}
+
+        </div>
+
+
+        ${editing ? `
+
+          <p class="muted">
+            SKU: <b>${escapeHtml(item.sku || "-")}</b>
+          </p>
+
+          <p class="muted">
+            Stok dan harga rata-rata tidak dapat diubah melalui form edit.
+            Gunakan transaksi stok agar riwayat tetap tercatat.
+          </p>
+
+        ` : `
+
+          <p class="muted">
+            SKU dan ID barang akan dibuat otomatis.
+            Stok awal akan dicatat dalam riwayat mutasi stok.
+          </p>
+
+        `}
+
+
+        <div class="user-form-actions">
+
+          <button
+            type="submit"
+            class="btn primary">
+            Simpan Barang
+          </button>
+
+          <button
+            type="button"
+            class="btn"
+            id="cancelInventoryBtn">
+            Batal
+          </button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  `;
+
+
+  $("inventoryForm").onsubmit = saveInventoryItem;
+
+
+  $("cancelInventoryBtn").onclick = function() {
+
+    inventoryManagementEditor = null;
+
+    $("inventoryEditor").innerHTML = "";
+
+  };
+
+}
+
+
+// ------------------------------------------
+// SIMPAN BARANG
+// ------------------------------------------
+
+async function saveInventoryItem(event) {
+
+  event.preventDefault();
+
+  const editing = !!inventoryManagementEditor;
+
+
+  const data = {
+
+    item_id:
+      inventoryManagementEditor?.item_id || "",
+
+    name:
+      $("inventoryName").value.trim(),
+
+    unit:
+      $("inventoryUnit").value,
+
+    min_stock:
+      Number($("inventoryMinStock").value || 0)
+
+  };
+
+
+  if (!editing) {
+
+    data.opening_stock =
+      Number($("inventoryOpeningStock").value || 0);
+
+    data.opening_cost =
+      Number($("inventoryOpeningCost").value || 0);
+
+    data.notes =
+      $("inventoryNotes").value.trim();
+
+  }
+
+
+  if (!data.name || !data.unit) {
+
+    showInventoryMessage(
+      "Nama barang dan satuan wajib diisi.",
+      "error"
+    );
+
+    return;
+
+  }
+
+
+  if (
+    !Number.isFinite(data.min_stock) ||
+    data.min_stock < 0
+  ) {
+
+    showInventoryMessage(
+      "Stok minimum tidak valid.",
+      "error"
+    );
+
+    return;
+
+  }
+
+
+  if (
+    !editing &&
+    (
+      !Number.isFinite(data.opening_stock) ||
+      data.opening_stock < 0 ||
+      !Number.isFinite(data.opening_cost) ||
+      data.opening_cost < 0
+    )
+  ) {
+
+    showInventoryMessage(
+      "Stok awal atau harga modal tidak valid.",
+      "error"
+    );
+
+    return;
+
+  }
+
+
+  try {
+
+    let result;
+
+    if (editing) {
+
+      result = await api("updateInventoryItem", {
+        data: data
+      });
+
+      showInventoryMessage(
+        "Data barang berhasil diperbarui.",
+        "success"
+      );
+
+    } else {
+
+      result = await api("createInventoryItem", {
+        data: data
+      });
+
+      showInventoryMessage(
+        "Barang berhasil ditambahkan. SKU: " +
+        (result?.sku || "-"),
+        "success"
+      );
+
+    }
+
+
+    inventoryManagementEditor = null;
+
+    $("inventoryEditor").innerHTML = "";
+
+    await loadInventoryManagement();
+
+  } catch (error) {
+
+    showInventoryMessage(
+      error.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// ------------------------------------------
+// AKSI EDIT / AKTIF / NONAKTIF
+// ------------------------------------------
+
+async function handleInventoryAction(event) {
+
+  const button = event.target.closest("[data-action]");
+
+  if (!button) return;
+
+
+  const action = button.dataset.action;
+
+  const itemId = button.dataset.id;
+
+
+  const item = inventoryManagementData.items.find(x =>
+    String(x.item_id) === String(itemId)
+  );
+
+  if (!item) return;
+
+
+  if (action === "edit") {
+
+    showInventoryEditor(item);
+
+    return;
+
+  }
+
+
+  if (action === "toggle") {
+
+    const nextActive = !isInventoryActive(item.active);
+
+    const confirmation = confirm(
+      nextActive
+        ? "Aktifkan barang " + item.name + "?"
+        : "Nonaktifkan barang " + item.name + "?"
+    );
+
+    if (!confirmation) return;
+
+
+    try {
+
+      await api("setInventoryItemActive", {
+
+        data: {
+          item_id: itemId,
+          active: nextActive
+        }
+
+      });
+
+
+      showInventoryMessage(
+        nextActive
+          ? "Barang berhasil diaktifkan."
+          : "Barang berhasil dinonaktifkan.",
+        "success"
+      );
+
+
+      await loadInventoryManagement();
+
+    } catch (error) {
+
+      showInventoryMessage(
+        error.message,
+        "error"
+      );
+
+    }
+
+  }
+
+}
+
+
+// ------------------------------------------
+// PESAN MODUL
+// ------------------------------------------
+
+function showInventoryMessage(message, type = "success") {
+
+  const target = $("inventoryMessage");
+
+  if (!target) return;
+
+  target.innerHTML = `
+
+    <div class="user-message ${type}">
+      ${escapeHtml(message)}
+    </div>
+
+  `;
+
+}
+
