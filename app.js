@@ -549,8 +549,16 @@ else if (name === "Data Karyawan") {
 else if (name === "Data Menu") {
 
   renderMenuManagement();
+// ======================================
+// KATEGORI MENU
+// ======================================
+
+else if (name === "Kategori Menu") {
+
+  renderCategoryManagement();
 
 }
+
   // ======================================
   // PENGATURAN PENGGUNA
   // ======================================
