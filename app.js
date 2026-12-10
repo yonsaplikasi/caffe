@@ -542,22 +542,28 @@ else if (name === "Data Karyawan") {
   renderEmployeeManagement();
 
 }
-// ======================================
-// DATA MENU - OWNER
-// ======================================
 
-else if (name === "Data Menu") {
+  // ======================================
+  // DATA MENU - OWNER
+  // ======================================
 
-  renderMenuManagement();
-// ======================================
-// KATEGORI MENU
-// ======================================
+  else if (name === "Data Menu") {
 
-else if (name === "Kategori Menu") {
+    renderMenuManagement();
 
-  renderCategoryManagement();
+  }
 
-}
+
+  // ======================================
+  // KATEGORI MENU
+  // ======================================
+
+  else if (name === "Kategori Menu") {
+
+    renderCategoryManagement();
+
+  }
+
 
   // ======================================
   // PENGATURAN PENGGUNA
@@ -579,6 +585,7 @@ else if (name === "Kategori Menu") {
     renderRoleAccessManagement();
 
   }
+
 
 
   // ======================================
