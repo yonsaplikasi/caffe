@@ -24,7 +24,8 @@ let customerFilter = "ALL";
 let employeeList = [];
 let employeeEditor = null;
 let employeeFilter = "ALL";
-
+let categoryManagementList = [];
+let categoryManagementEditor = null;
 let roleAccessRows = [];
 let selectedAccessRole = "ORDER";
 
@@ -5411,6 +5412,599 @@ async function handleMenuManagementAction(event) {
 function showMenuManagementMessage(message, type = "success") {
 
   const target = $("menuManagementMessage");
+
+  if (!target) return;
+
+  target.innerHTML = `
+
+    <div class="user-message ${type}">
+      ${escapeHtml(message)}
+    </div>
+
+  `;
+
+}
+
+//-------------
+
+// ======================================
+// KATEGORI MENU MANAGEMENT
+// ======================================
+
+
+// --------------------------------------
+// TAMPILKAN HALAMAN KATEGORI MENU
+// --------------------------------------
+
+async function renderCategoryManagement() {
+
+  categoryManagementEditor = null;
+
+  $("content").innerHTML = `
+
+    <div class="panel">
+
+      <h3>Kategori Menu</h3>
+
+      <p class="muted">
+        Mengelola kategori makanan, minuman, dan paket.
+      </p>
+
+      <div id="categoryManagementMessage"></div>
+
+      <div class="user-stats">
+
+        <div class="stat">
+          <small>Total Kategori</small>
+          <strong id="totalCategories">0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Kategori Aktif</small>
+          <strong id="activeCategories">0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Kategori Nonaktif</small>
+          <strong id="inactiveCategories">0</strong>
+        </div>
+
+      </div>
+
+      <div class="user-toolbar">
+
+        <h3>Daftar Kategori</h3>
+
+        <button
+          class="btn primary"
+          id="addCategoryBtn">
+          + Tambah Kategori
+        </button>
+
+      </div>
+
+      <div id="categoryManagementEditor"></div>
+
+      <div class="customer-toolbar">
+
+        <input
+          type="search"
+          id="categoryManagementSearch"
+          placeholder="Cari ID atau nama kategori..."
+        >
+
+      </div>
+
+      <div class="table-wrap">
+
+        <table class="user-table">
+
+          <thead>
+            <tr>
+              <th>ID Kategori</th>
+              <th>Nama Kategori</th>
+              <th>Tipe</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+
+          <tbody id="categoryManagementTableBody">
+
+            <tr>
+              <td colspan="5">
+                Memuat kategori...
+              </td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </div>
+
+  `;
+
+
+  $("addCategoryBtn").onclick = function() {
+
+    showCategoryManagementEditor();
+
+  };
+
+
+  $("categoryManagementSearch").oninput = function() {
+
+    renderCategoryManagementTable();
+
+  };
+
+
+  $("categoryManagementTableBody").addEventListener(
+    "click",
+    handleCategoryManagementAction
+  );
+
+
+  await loadCategoryManagement();
+
+}
+
+
+// --------------------------------------
+// MUAT DATA KATEGORI
+// --------------------------------------
+
+async function loadCategoryManagement() {
+
+  const tbody = $("categoryManagementTableBody");
+
+  if (!tbody) return;
+
+  tbody.innerHTML = `
+    <tr>
+      <td colspan="5">Memuat kategori...</td>
+    </tr>
+  `;
+
+  try {
+
+    const result = await api("getCategoryManagement");
+
+    categoryManagementList =
+      Array.isArray(result?.categories)
+        ? result.categories
+        : [];
+
+    renderCategoryManagementTable();
+
+  } catch (err) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5">
+          ${escapeHtml(err.message)}
+        </td>
+      </tr>
+    `;
+
+    showCategoryManagementMessage(
+      err.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// --------------------------------------
+// STATUS KATEGORI
+// --------------------------------------
+
+function isCategoryManagementActive(value) {
+
+  return (
+    value === true ||
+    String(value).trim().toLowerCase() === "true" ||
+    String(value).trim() === "1"
+  );
+
+}
+
+
+// --------------------------------------
+// TABEL KATEGORI
+// --------------------------------------
+
+function renderCategoryManagementTable() {
+
+  const tbody = $("categoryManagementTableBody");
+
+  if (!tbody) return;
+
+  const search = (
+    $("categoryManagementSearch")?.value || ""
+  ).trim().toLowerCase();
+
+
+  const activeCount = categoryManagementList.filter(item =>
+    isCategoryManagementActive(item.active)
+  ).length;
+
+
+  $("totalCategories").textContent =
+    categoryManagementList.length;
+
+  $("activeCategories").textContent =
+    activeCount;
+
+  $("inactiveCategories").textContent =
+    categoryManagementList.length - activeCount;
+
+
+  const filtered = categoryManagementList.filter(item => {
+
+    return (
+      String(item.category_id || "").toLowerCase().includes(search) ||
+      String(item.name || "").toLowerCase().includes(search) ||
+      String(item.type || "").toLowerCase().includes(search)
+    );
+
+  });
+
+
+  if (!filtered.length) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5">
+          Tidak ada kategori ditemukan.
+        </td>
+      </tr>
+    `;
+
+    return;
+
+  }
+
+
+  tbody.innerHTML = filtered.map(item => {
+
+    const active = isCategoryManagementActive(item.active);
+
+    return `
+
+      <tr>
+
+        <td>
+          ${escapeHtml(item.category_id)}
+        </td>
+
+        <td>
+          <strong>
+            ${escapeHtml(item.name)}
+          </strong>
+        </td>
+
+        <td>
+          ${escapeHtml(item.type)}
+        </td>
+
+        <td>
+          ${active ? "Aktif" : "Nonaktif"}
+        </td>
+
+        <td>
+
+          <button
+            class="btn"
+            data-action="edit"
+            data-id="${escapeHtml(item.category_id)}">
+            Edit
+          </button>
+
+          <button
+            class="btn"
+            data-action="toggle"
+            data-id="${escapeHtml(item.category_id)}">
+            ${active ? "Nonaktifkan" : "Aktifkan"}
+          </button>
+
+        </td>
+
+      </tr>
+
+    `;
+
+  }).join("");
+
+}
+
+
+// --------------------------------------
+// FORM TAMBAH / EDIT KATEGORI
+// --------------------------------------
+
+function showCategoryManagementEditor(category = null) {
+
+  categoryManagementEditor = category;
+
+  const editing = !!category;
+
+  const editor = $("categoryManagementEditor");
+
+  editor.innerHTML = `
+
+    <div class="user-editor">
+
+      <h3>
+        ${editing ? "Edit Kategori" : "Tambah Kategori Baru"}
+      </h3>
+
+      <form id="categoryManagementForm">
+
+        <div class="supplier-form-grid">
+
+          <div>
+            <label>ID Kategori</label>
+
+            <input
+              type="text"
+              value="${editing
+                ? escapeHtml(category.category_id)
+                : "Otomatis dibuat sistem"}"
+              readonly
+              style="background:#f1f1f1;color:#666;"
+            >
+          </div>
+
+          <div>
+            <label>Nama Kategori *</label>
+
+            <input
+              type="text"
+              id="managementCategoryName"
+              required
+              maxlength="100"
+              value="${editing
+                ? escapeHtml(category.name)
+                : ""}"
+              placeholder="Contoh: Kopi"
+            >
+          </div>
+
+          <div>
+            <label>Tipe Kategori *</label>
+
+            <select
+              id="managementCategoryType"
+              required>
+
+              <option value="">
+                Pilih Tipe
+              </option>
+
+              <option value="FOOD"
+                ${category?.type === "FOOD" ? "selected" : ""}>
+                FOOD - Makanan
+              </option>
+
+              <option value="DRINK"
+                ${category?.type === "DRINK" ? "selected" : ""}>
+                DRINK - Minuman
+              </option>
+
+              <option value="PACKAGE"
+                ${category?.type === "PACKAGE" ? "selected" : ""}>
+                PACKAGE - Paket
+              </option>
+
+            </select>
+          </div>
+
+        </div>
+
+        <div class="user-form-actions">
+
+          <button
+            type="submit"
+            class="btn primary">
+            Simpan Kategori
+          </button>
+
+          <button
+            type="button"
+            class="btn"
+            id="cancelCategoryManagementBtn">
+            Batal
+          </button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  `;
+
+
+  $("categoryManagementForm").onsubmit =
+    saveCategoryManagement;
+
+
+  $("cancelCategoryManagementBtn").onclick = function() {
+
+    categoryManagementEditor = null;
+
+    editor.innerHTML = "";
+
+  };
+
+}
+
+
+// --------------------------------------
+// SIMPAN KATEGORI
+// --------------------------------------
+
+async function saveCategoryManagement(event) {
+
+  event.preventDefault();
+
+  const data = {
+
+    category_id:
+      categoryManagementEditor?.category_id || "",
+
+    name:
+      $("managementCategoryName").value.trim(),
+
+    type:
+      $("managementCategoryType").value
+
+  };
+
+
+  try {
+
+    if (categoryManagementEditor) {
+
+      await api("updateCategory", {
+        data: data
+      });
+
+      showCategoryManagementMessage(
+        "Kategori berhasil diperbarui.",
+        "success"
+      );
+
+    } else {
+
+      const result = await api("createCategory", {
+        data: data
+      });
+
+      showCategoryManagementMessage(
+        "Kategori berhasil ditambahkan. ID: " +
+        (result?.category_id || ""),
+        "success"
+      );
+
+    }
+
+
+    categoryManagementEditor = null;
+
+    $("categoryManagementEditor").innerHTML = "";
+
+    await loadCategoryManagement();
+
+  } catch (err) {
+
+    showCategoryManagementMessage(
+      err.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// --------------------------------------
+// AKSI EDIT / AKTIF / NONAKTIF
+// --------------------------------------
+
+async function handleCategoryManagementAction(event) {
+
+  const button = event.target.closest("[data-action]");
+
+  if (!button) return;
+
+  const action = button.dataset.action;
+
+  const categoryId = button.dataset.id;
+
+  const category = categoryManagementList.find(item =>
+    String(item.category_id) === String(categoryId)
+  );
+
+  if (!category) return;
+
+
+  try {
+
+    // EDIT KATEGORI
+
+    if (action === "edit") {
+
+      showCategoryManagementEditor(category);
+
+      return;
+
+    }
+
+
+    // AKTIFKAN / NONAKTIFKAN
+
+    if (action === "toggle") {
+
+      const nextActive =
+        !isCategoryManagementActive(category.active);
+
+      const confirmation = confirm(
+        nextActive
+          ? "Aktifkan kategori " + category.name + "?"
+          : "Nonaktifkan kategori " + category.name + "?"
+      );
+
+      if (!confirmation) return;
+
+
+      await api("setCategoryActive", {
+
+        data: {
+          category_id: categoryId,
+          active: nextActive
+        }
+
+      });
+
+
+      showCategoryManagementMessage(
+        nextActive
+          ? "Kategori berhasil diaktifkan."
+          : "Kategori berhasil dinonaktifkan.",
+        "success"
+      );
+
+
+      await loadCategoryManagement();
+
+    }
+
+  } catch (err) {
+
+    showCategoryManagementMessage(
+      err.message,
+      "error"
+    );
+
+  }
+
+}
+
+
+// --------------------------------------
+// PESAN KATEGORI
+// --------------------------------------
+
+function showCategoryManagementMessage(message, type = "success") {
+
+  const target = $("categoryManagementMessage");
 
   if (!target) return;
 
